@@ -21,6 +21,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+async function cancelModal(pg) { await pg.getByRole('button', { name: 'Cancel' }).first().click(); const d = pg.getByTestId('modal-discard'); if (await d.isVisible().catch(() => false)) await pg.getByTestId('modal-discard-confirm').click(); }
 const BASE = process.env.APP_BASE_URL ?? 'http://127.0.0.1:3000';
 const MOCK = process.env.MOCK_BASE_URL ?? 'http://127.0.0.1:4100';
 const READY_TRIES = Number(process.env.E2E_READY_TRIES ?? 60);
@@ -127,7 +128,7 @@ try {
   await page.getByTestId('entity-submit').click();
   await page.waitForTimeout(500);
   check('duplicate name shows field error', await page.getByText('This value is already in use.').isVisible());
-  await page.getByRole('button', { name: 'Cancel' }).click();
+  await cancelModal(page);
 
   // 5. Successful create + duplicate-submit prevention
   await page.getByTestId('entity-add').click();
@@ -278,7 +279,7 @@ try {
   await card0.getByRole('button', { name: 'View' }).click();
   await mp.waitForTimeout(300);
   check('card view action opens details dialog', await mp.getByTestId('entity-view').isVisible());
-  await mp.getByRole('button', { name: 'Close' }).click();
+  await mp.getByRole('button', { name: 'Close' }).last().click();
   await mp.waitForTimeout(200);
   const editBtn = card0.getByRole('button', { name: 'Edit' });
   const inView = await editBtn.evaluate((el) => { const r = el.getBoundingClientRect(); return r.right <= window.innerWidth && r.left >= 0; });

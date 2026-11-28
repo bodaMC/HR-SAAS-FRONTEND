@@ -11,7 +11,7 @@
  * the backend remains the authority). Field errors arrive as app-owned
  * codes and render through the dictionary; duplicate submits are blocked.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { failureKey, readFailureCode, type FailureCode } from "@/lib/api-errors";
 import { nationalIdFormatOk, normalizeNationalId } from "@/lib/national-id";
@@ -93,27 +93,6 @@ export function EmployeeForm({ mode, employee, departments, jobTitles, managers 
     if (fatal) alertRef.current?.scrollIntoView({ block: "center" });
   }, [fatal]);
 
-  /* Exclude self and everyone whose manager chain passes through self
-   * (backend enforces Rule::notIn(self + subordinates) with a 422). */
-  const managerOptions = useMemo(() => {
-    const selfId = employee?.id;
-    const excluded = new Set<number>();
-    if (selfId != null) {
-      excluded.add(selfId);
-      let changed = true;
-      while (changed) {
-        changed = false;
-        for (const m of managers) {
-          if (m.manager_id != null && excluded.has(m.manager_id) && !excluded.has(m.id)) {
-            excluded.add(m.id);
-            changed = true;
-          }
-        }
-      }
-    }
-    return managers.filter((m) => !excluded.has(m.id));
-  }, [managers, employee?.id]);
-
   /* Fatal state holds a dictionary KEY, not a translated string, so the
    * rendered message follows the active language without resubmitting. */
   const fatalKey = (status: number, code: FailureCode | null): string =>
@@ -121,6 +100,132 @@ export function EmployeeForm({ mode, employee, departments, jobTitles, managers 
 
   const set = <K extends keyof FormState>(key: K, value: string) =>
     setForm((f) => ({ ...f, [key]: value }));
+
+  /* FINAL-V3: job titles and direct managers depend on the department. The lists come only from the server eligibility
+   * endpoints (the server re-validates on save). Each list has its own request counter and AbortController, so a slow or
+   * out-of-order response for an earlier department can never replace the latest one. While a lookup is loading or has
+   * failed, the list is NOT replaced by an unrestricted one: the control is disabled, the current value is kept as the only
+   * option, and a retry button is shown. */
+  type TitleOpt = { id: number; name: string };
+  type MgrOpt = { id: number; name: string; employee_number?: string | null };
+  type LState = "loading" | "ok" | "failed";
+  const [titleOpts, setTitleOpts] = useState<TitleOpt[] | null>(null);
+  const [mgrOpts, setMgrOpts] = useState<MgrOpt[] | null>(null);
+  const [titleState, setTitleState] = useState<LState>("loading");
+  const [mgrState, setMgrState] = useState<LState>("loading");
+  const [mgrMore, setMgrMore] = useState(false);
+  const [mgrQuery, setMgrQuery] = useState("");
+  const [cleared, setCleared] = useState<string[]>([]);
+  const titleSeq = useRef(0);
+  const mgrSeq = useRef(0);
+  const titleAbort = useRef<AbortController | null>(null);
+  const mgrAbort = useRef<AbortController | null>(null);
+  const deptRef = useRef(form.department_id);
+  const queryRef = useRef("");
+  const formRef = useRef(form);
+  useEffect(() => { formRef.current = form; });
+  const initialDept = useRef(form.department_id);
+  // Existing stored values are kept on open, on retry and on unrelated edits. The eligibility rules clear a stored value only
+  // after the administrator has explicitly moved the employee to another department (the server stays authoritative on save).
+  const shouldDrop = () => deptRef.current !== initialDept.current;
+  const dropIfNotEligible = (titles: TitleOpt[] | null, mgrs: MgrOpt[] | null) => {
+    // Decide from the latest form values synchronously (no side effects inside a state updater), then clear and tell the user.
+    const f = formRef.current;
+    const msgs: string[] = [];
+    const clear: Partial<FormState> = {};
+    if (titles && f.job_title_id !== "" && !titles.some((x) => String(x.id) === f.job_title_id)) { clear.job_title_id = ""; msgs.push("employeeForm.clearedJobTitle"); }
+    if (mgrs && f.manager_id !== "" && !mgrs.some((x) => String(x.id) === f.manager_id)) { clear.manager_id = ""; msgs.push("employeeForm.clearedManager"); }
+    if (msgs.length === 0) return;
+    setForm((cur) => ({ ...cur, ...clear }));
+    setCleared((c) => Array.from(new Set([...c, ...msgs])));
+  };
+  const loadTitles = async (dept: string) => {
+    const my = ++titleSeq.current;
+    titleAbort.current?.abort();
+    const ac = new AbortController();
+    titleAbort.current = ac;
+    setTitleState("loading");
+    let list: TitleOpt[] | null = null;
+    try {
+      const dq = dept === "" ? "" : `department_id=${encodeURIComponent(dept)}`;
+      const res = await fetch(`/api/eligibility/job-titles?${dq}`, { signal: ac.signal });
+      if (res.ok) list = ((await res.json()) as { data?: TitleOpt[] }).data ?? null;
+    } catch { list = null; }
+    if (my !== titleSeq.current) return; // a newer request owns the state
+    setTitleOpts(list);
+    setTitleState(list ? "ok" : "failed");
+    if (list && shouldDrop()) dropIfNotEligible(list, null);
+  };
+  const loadMgrs = async (dept: string, q: string) => {
+    const my = ++mgrSeq.current;
+    mgrAbort.current?.abort();
+    const ac = new AbortController();
+    mgrAbort.current = ac;
+    setMgrState("loading");
+    let list: MgrOpt[] | null = null;
+    let more = false;
+    try {
+      const p = new URLSearchParams();
+      if (dept !== "") p.set("department_id", dept);
+      if (employee?.id != null) p.set("employee_id", String(employee.id));
+      if (q.trim() !== "") p.set("q", q.trim());
+      const res = await fetch(`/api/eligibility/manager-candidates?${p}`, { signal: ac.signal });
+      if (res.ok) { const j = (await res.json()) as { data?: MgrOpt[]; more?: boolean }; list = j.data ?? null; more = j.more === true; }
+    } catch { list = null; }
+    if (my !== mgrSeq.current) return;
+    setMgrOpts(list);
+    setMgrMore(more);
+    setMgrState(list ? "ok" : "failed");
+    // A search narrows the visible list only; it must never clear the selected manager. Clearing is judged on the unfiltered list.
+    // A list cut at 100 cannot prove the selected manager is ineligible, so it is kept and the server (authoritative) validates on save.
+    if (list && q.trim() === "" && !more && shouldDrop()) dropIfNotEligible(null, list);
+  };
+  useEffect(() => {
+    void loadTitles(deptRef.current);
+    void loadMgrs(deptRef.current, "");
+    // Cleanup deliberately reads the latest ref values: it aborts the in-flight requests and invalidates their sequence numbers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => { titleAbort.current?.abort(); mgrAbort.current?.abort(); titleSeq.current++; mgrSeq.current++; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onDepartmentChange = (v: string) => {
+    set("department_id", v);
+    deptRef.current = v;
+    // A pending debounced search belongs to the previous department and must not run (or touch the new lookup).
+    if (searchTimer.current) { clearTimeout(searchTimer.current); searchTimer.current = null; }
+    queryRef.current = "";
+    setMgrQuery("");
+    setCleared([]);
+    setTitleOpts(null);
+    setMgrOpts(null);
+    void loadTitles(v);
+    void loadMgrs(v, "");
+  };
+  const onMgrSearch = (q: string) => {
+    setMgrQuery(q);
+    queryRef.current = q;
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => { void loadMgrs(deptRef.current, q); }, 250);
+  };
+  useEffect(() => () => { if (searchTimer.current) clearTimeout(searchTimer.current); }, []);
+  const notCompat = ` (${t("employeeForm.notCompatible")})`;
+  const currentTitleLabel = jobTitles.find((j) => String(j.id) === form.job_title_id)?.name;
+  const currentTitle = form.job_title_id !== "" ? { id: Number(form.job_title_id), name: currentTitleLabel ?? form.job_title_id } : null;
+  const titleReady = titleState === "ok" && titleOpts !== null;
+  const titleOptions: TitleOpt[] = titleReady
+    ? (currentTitle && !titleOpts!.some((x) => x.id === currentTitle.id) ? [...titleOpts!, { id: currentTitle.id, name: `${currentTitle.name}${notCompat}` }] : titleOpts!)
+    : currentTitle ? [currentTitle] : [];
+  const curMgr = managers.find((m) => String(m.id) === form.manager_id);
+  const mgrReady = mgrState === "ok" && mgrOpts !== null;
+  const mgrBase = mgrReady ? mgrOpts!.map((m) => ({ id: m.id, label: `${m.name}${m.employee_number ? ` (${m.employee_number})` : ""}` })) : [];
+  const mgrOptions = form.manager_id === "" || mgrBase.some((x) => String(x.id) === form.manager_id) ? mgrBase
+    : [...mgrBase, { id: Number(form.manager_id), label: `${curMgr?.label ?? form.manager_id}${mgrReady && !mgrMore && mgrQuery.trim() === "" ? notCompat : ""}` }];
+  const legacyTitleBad = titleReady && currentTitle !== null && !titleOpts!.some((x) => x.id === currentTitle.id);
+  const legacyMgrBad = mgrReady && !mgrMore && mgrQuery.trim() === "" && form.manager_id !== "" && !mgrBase.some((x) => String(x.id) === form.manager_id);
+  const lookupBusy = titleState === "loading" || mgrState === "loading";
+  const lookupFailed = titleState === "failed" || mgrState === "failed";
+  const retryLookups = () => { void loadTitles(deptRef.current); void loadMgrs(deptRef.current, queryRef.current); };
 
   const submit = async () => {
     if (pending) return;
@@ -359,7 +464,7 @@ export function EmployeeForm({ mode, employee, departments, jobTitles, managers 
             id="f-department"
             label={t("employeeForm.department")}
             value={form.department_id}
-            onChange={(v) => set("department_id", v)}
+            onChange={(v) => { void onDepartmentChange(v); }}
             options={[
               { value: "", label: t("employeeForm.noneOption") },
               ...departments.map((d) => ({ value: String(d.id), label: d.name })),
@@ -374,10 +479,17 @@ export function EmployeeForm({ mode, employee, departments, jobTitles, managers 
             onChange={(v) => set("job_title_id", v)}
             options={[
               { value: "", label: t("employeeForm.noneOption") },
-              ...jobTitles.map((j) => ({ value: String(j.id), label: j.name })),
+              ...titleOptions.map((j) => ({ value: String(j.id), label: j.name })),
             ]}
             error={fieldError("job_title_id")}
-            disabled={pending}
+            disabled={pending || !titleReady}
+          />
+          <TextField
+            id="f-manager-search"
+            label={t("employeeForm.searchManagers")}
+            value={mgrQuery}
+            onChange={(v) => onMgrSearch(v)}
+            disabled={pending || mgrState === "failed"}
           />
           <SelectField
             id="f-manager"
@@ -386,11 +498,21 @@ export function EmployeeForm({ mode, employee, departments, jobTitles, managers 
             onChange={(v) => set("manager_id", v)}
             options={[
               { value: "", label: t("employeeForm.noneOption") },
-              ...managerOptions.map((m) => ({ value: String(m.id), label: m.label })),
+              ...mgrOptions.map((m) => ({ value: String(m.id), label: m.label })),
             ]}
             error={fieldError("manager_id")}
-            disabled={pending}
+            disabled={pending || mgrState === "loading" || (mgrState === "failed")}
           />
+          <div className="sm:col-span-2 space-y-1" aria-live="polite" data-testid="eligibility-notes">
+            {cleared.map((k) => <p key={k} role="status" className="rounded-md bg-surface-muted px-3 py-2 text-sm text-foreground" data-testid={`notice-${k.split(".")[1]}`}>{t(k)}</p>)}
+            {titleOpts && titleOpts.length === 0 ? <p className="text-xs text-foreground-muted" data-testid="empty-titles">{t("employeeForm.noTitlesForDepartment")}</p> : null}
+            {mgrOpts && mgrOpts.length === 0 ? <p className="text-xs text-foreground-muted" data-testid="empty-managers">{t("employeeForm.noManagersForDepartment")}</p> : null}
+            {lookupBusy ? <p className="text-xs text-foreground-muted" data-testid="eligibility-loading">{t("employeeForm.lookupLoading")}</p> : null}
+            {lookupFailed && !lookupBusy ? <p className="flex flex-wrap items-center gap-2 text-xs text-foreground-muted" data-testid="eligibility-fallback">{t("employeeForm.eligibilityFallback")} <button type="button" data-testid="eligibility-retry" className="rounded-md border border-border px-2 py-1 font-semibold text-foreground" onClick={retryLookups}>{t("employeeForm.lookupRetry")}</button></p> : null}
+            {mode === "edit" && (legacyTitleBad || legacyMgrBad) ? <p role="status" className="rounded-md bg-surface-muted px-3 py-2 text-sm text-foreground" data-testid="legacy-incompatible-notice">{t("employeeForm.legacyKept")}</p> : null}
+            {mgrReady && mgrMore ? <p className="text-xs text-foreground-muted" data-testid="managers-more">{t("employeeForm.managersMore")}</p> : null}
+            <p className="text-xs text-foreground-muted">{t("employeeForm.eligibilityHelp")}</p>
+          </div>
         </div>
       </section>
 

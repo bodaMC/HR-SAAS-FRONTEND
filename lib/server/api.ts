@@ -232,3 +232,18 @@ export async function fetchPictureBytes(token: string, path: string): Promise<{ 
     return null;
   }
 }
+
+/** Phase 3.4: organization reads (gated by Laravel on every call). `path` is relative to /organization. */
+export function fetchOrg<T = unknown>(token: string, path: string): Promise<ApiResult<T>> {
+  return request<T>(`/organization${path}`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+}
+/** Phase 3.4 V3: eligibility reads (job titles per department, manager candidates, compatibility reports). `path` is relative to the API root. */
+export function fetchEligibility<T = unknown>(token: string, path: string): Promise<ApiResult<T>> {
+  return request<T>(path, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+}
+export function fetchEmployeeOrg(token: string, employeeId: string): Promise<ApiResult<{ data: unknown }>> {
+  return request<{ data: unknown }>(`/employees/${employeeId}/organization`, { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+}
+export function fetchMyOrg(token: string): Promise<ApiResult<{ data: unknown }>> {
+  return request<{ data: unknown }>("/me/organization", { headers: { Authorization: `Bearer ${token}`, Accept: "application/json" } });
+}

@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { fetchOwnProfile } from "@/lib/server/api";
+import { fetchMyOrg, fetchOwnProfile } from "@/lib/server/api";
 import { requireSession } from "@/lib/server/guard";
 import { getI18n } from "@/lib/i18n/server";
 import { ClearSession } from "@/components/clear-session";
 import { Alert } from "@/components/ui/alert";
+import { ResponsibilitiesSection } from "@/components/organization/responsibilities";
+import { parseResponsibilities } from "@/lib/org/types";
 import { ProfileEditor } from "@/components/account/profile-editor";
 import type { ApiOwnProfile } from "@/lib/types";
 
@@ -27,6 +29,8 @@ export default async function MyProfilePage() {
   const res = await fetchOwnProfile(session.token);
   const p = res.ok ? (res.data?.data as ApiOwnProfile | undefined) : undefined;
   const e = p && typeof p === "object" && p.has_employee ? p.employee : null;
+  const orgRes = e ? await fetchMyOrg(session.token) : null;
+  const orgResp = orgRes && orgRes.ok ? parseResponsibilities({ data: orgRes.data?.data }) : null;
   return (
     <div className="mx-auto w-full max-w-3xl min-w-0" data-testid="my-profile">
       <h1 className="text-xl font-bold text-foreground">{t("myProfile.title")}</h1>
@@ -58,6 +62,7 @@ export default async function MyProfilePage() {
               ))}
             </dl>
           </section>
+          {orgRes ? <ResponsibilitiesSection items={orgResp} unavailable={!orgRes.ok} testId="my-org-responsibilities" /> : null}
           <div className="mt-6">
             <ProfileEditor name={`${e.first_name} ${e.last_name}`.trim()} phone={e.phone ?? ""} hasPicture={e.has_picture} pictureVersion={e.picture_version} />
           </div>

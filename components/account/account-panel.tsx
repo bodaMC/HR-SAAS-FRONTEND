@@ -185,7 +185,7 @@ export function AccountPanel({
         onClose={close}
         footer={
           <>
-            <Button variant="ghost" onClick={close} disabled={pending}>{t("account.cancel")}</Button>
+            <Button variant="ghost" data-modal-cancel onClick={close} disabled={pending}>{t("account.cancel")}</Button>
             <Button onClick={submit} loading={pending} disabled={!canSubmit} data-testid="account-dialog-confirm">{t("account.confirm")}</Button>
           </>
         }

@@ -14,10 +14,12 @@ export const dynamic = "force-dynamic";
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ notice?: string | string[] | undefined }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { t } = await getI18n();
   const params = await searchParams;
+  // A credential must never live in a URL. If one arrives (old bookmark, broken client), drop the whole query before rendering anything.
+  if ("password" in params || "email" in params) redirect("/login?notice=script-required");
   const notice = typeof params.notice === "string" ? params.notice : null;
 
   const token = (await cookies()).get(SESSION_COOKIE)?.value;

@@ -52,6 +52,10 @@
  * Usage: node scripts/mock-backend.mjs   (listens on 127.0.0.1:4100)
  */
 import { createServer } from "node:http";
+import { createOrgStore, orgHandler } from "./mock-org.mjs";
+
+const ORG = createOrgStore();
+ORG.mutationLog = [];
 
 const DEMO = {
   email: "demo@orbit.example",
@@ -262,14 +266,15 @@ const HR_PERMS = [
   "accounts.view", "accounts.create", "accounts.link", "accounts.activate", "accounts.deactivate", "accounts.reset_password",
 ];
 // Phase 3.3 (SIMULATED matrix): HR holds operational permissions only, never roles.* / permissions.*.
-const HR_OPS = [...HR_PERMS.filter((p) => !p.startsWith("roles.") && !p.startsWith("permissions.")), "work_schedules.manage", "company_settings.manage", "approval_workflows.manage", "audit_logs.view_operational"];
+const ORG_PERMS = ["organization.positions.manage", "organization.assignments.manage", "organization.reporting.manage", "organization.history.view"];
+const HR_OPS = [...HR_PERMS.filter((p) => !p.startsWith("roles.") && !p.startsWith("permissions.")), ...ORG_PERMS, "work_schedules.manage", "company_settings.manage", "approval_workflows.manage", "audit_logs.view_operational"];
 // FINAL-V3: the legacy Owner/Admin account types hold NO implicit permission (no fallback).
 const PROTECTED_PERMS = ["audit_logs.view", "company_settings.manage", "work_schedules.manage", "approval_workflows.manage"];
 const HR_DELEGATES = HR_PERMS.filter((p) => !["roles.create", "roles.update", "roles.delete", "roles.assign", "permissions.manage"].includes(p));
 function permsFor(token) {
   if (token === DEMO.employeeToken || token === DEMO.managerToken || token === DEMO.unknownroleToken) return [];
   if (token === DEMO.plainownerToken || token === DEMO.plainadminToken) return [];
-  if (token === DEMO.sysadminToken) return [...HR_PERMS, ...PROTECTED_PERMS].sort();
+  if (token === DEMO.sysadminToken) return [...HR_PERMS, ...ORG_PERMS, ...PROTECTED_PERMS].sort();
   if (token === DEMO.viewonlyToken) return ["employees.view", "departments.view", "job_titles.view"];
   if (token === DEMO.platformToken) return [];
   if (token === DEMO.hrToken) return HR_OPS;
@@ -750,6 +755,13 @@ const server = createServer((req, res) => {
       access: { permissions: permsFor(token), roles: meRoles(token), is_platform_admin: token === DEMO.platformToken },
     });
   }
+  /* Phase 3.4 organization (SIMULATED, see scripts/mock-org.mjs). */
+  if (url.pathname === "/__org") {
+    if (req.method === "DELETE") { Object.assign(ORG, createOrgStore(), { mutationLog: [], failChart: false }); return send(res, 200, { ok: true }); }
+    if (req.method === "POST") { ORG.failChart = url.searchParams.get("failChart") === "1"; if (url.searchParams.get("empty") === "1") { ORG.positions.length = 0; ORG.assignments.length = 0; } return send(res, 200, { ok: true }); }
+    return send(res, 200, { log: ORG.mutationLog });
+  }
+  if (orgHandler(req, res, url, token, { send, readBody, can, isKnownToken, DEMO, org: ORG })) return;
   /* Phase 3.3 own profile (SIMULATED). Demo employee token = employee id 2. */
   if (url.pathname.startsWith("/api/v1/me/profile")) {
     if (!isKnownToken(token) || revoked) return send(res, 401, { message: "Unauthenticated." });
@@ -915,6 +927,22 @@ const server = createServer((req, res) => {
       }
       return send(res, 404, { message: "Not found." });
     });
+  }
+  /* FINAL-V3 eligibility endpoints (SIMULATION: no department filtering, real filtering is proven on Laravel + PostgreSQL). */
+  if (req.method === "GET" && url.pathname === "/api/v1/job-titles/eligible") {
+    return send(res, 200, { data: store.jobTitles.filter((j) => !store.deleted.jobTitles.has(j.id)).map((j) => ({ id: j.id, name: j.name, department_availability: "all" })) });
+  }
+  if (req.method === "GET" && url.pathname === "/api/v1/employees/manager-candidates") {
+    const self = Number(url.searchParams.get("employee_id") || 0);
+    const ex = new Set(self ? [self] : []);
+    for (let ch = true; ch && self;) { ch = false; for (const m of store.employees) if (m.manager_id != null && ex.has(m.manager_id) && !ex.has(m.id)) { ex.add(m.id); ch = true; } }
+    return send(res, 200, { data: store.employees.filter((e) => !store.deleted.employees.has(e.id) && !ex.has(e.id)).map((e) => ({ id: e.id, name: `${e.first_name} ${e.last_name}`.trim(), employee_number: e.employee_number ?? null, department_id: e.department_id ?? null, basis: "mock" })) });
+  }
+  if (req.method === "GET" && (url.pathname === "/api/v1/job-titles/compatibility-report" || url.pathname === "/api/v1/employees/manager-compatibility-report")) {
+    return send(res, 200, { data: [], count: 0 });
+  }
+  if (url.pathname.match(/^\/api\/v1\/employees\/\d+\/manager-scope$/)) {
+    return send(res, 200, { data: { scope: "none", department_ids: [] } });
   }
   /* Phase 3: single-GET + mutations for departments / job-titles / employees. */
   const resMatch = url.pathname.match(/^\/api\/v1\/(departments|job-titles|employees)\/(\d+)$/);

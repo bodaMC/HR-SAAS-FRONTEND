@@ -35,6 +35,7 @@ await page.getByTestId('role-review').click(); await page.getByTestId('role-revi
 check('review step lists the added permission', (await page.getByTestId('role-review-panel').innerText()).includes('employees.bulk_001'));
 await page.screenshot({ path: 'e2e-screenshots/access-large-review.png' });
 await page.keyboard.press('Escape');
+if (await page.getByTestId('modal-discard').isVisible().catch(() => false)) await page.getByTestId('modal-discard-confirm').click();
 await page.getByTestId('access-tab-users').click(); const users = await page.locator('[data-testid^="access-user-"]').count();
 check(`user directory is paginated server-side: ${users} rows on page 1 (25 per page)`, users === 25);
 check('accurate total shown for the whole tenant directory (303 accounts)', /303/.test(await page.getByTestId('users-total').innerText()));

@@ -537,6 +537,7 @@ try {
     return false;
   }));
   await page.keyboard.press('Escape');
+  if (await page.getByTestId('modal-discard').isVisible().catch(() => false)) await page.getByTestId('modal-discard-confirm').click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
   check('modal: focus restored to trigger on close', await page.evaluate(() => document.activeElement?.getAttribute('data-testid') === 'entity-add'));
   check('modal: inert cleared on close', await page.evaluate(() => document.querySelectorAll('[inert]').length === 0));

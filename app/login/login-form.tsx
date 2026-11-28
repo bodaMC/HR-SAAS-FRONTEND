@@ -18,6 +18,7 @@ const NOTICE_KEYS: Record<string, string> = {
   inactive: "auth.noticeInactive",
   unavailable: "auth.noticeUnavailable",
   "logout-unconfirmed": "auth.noticeLogoutUnconfirmed",
+  "script-required": "auth.noticeScriptRequired",
 };
 
 export function LoginForm({ notice }: { notice: string | null }) {
@@ -94,7 +95,7 @@ export function LoginForm({ notice }: { notice: string | null }) {
   }
 
   return (
-    <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
+    <form method="post" action="/api/auth/login-fallback" onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
       {formErrorKey && <Alert message={t(formErrorKey)} />}
 
       <Input
