@@ -61,7 +61,7 @@ export function EmployeeActions({ id, name }: { id: number; name: string }) {
         onClose={() => !pending && setConfirming(false)}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setConfirming(false)} disabled={pending}>
+            <Button variant="ghost" data-modal-cancel onClick={() => setConfirming(false)} disabled={pending}>
               {t("forms.cancel")}
             </Button>
             <Button onClick={confirmDelete} loading={pending} data-testid="employee-delete-confirm">

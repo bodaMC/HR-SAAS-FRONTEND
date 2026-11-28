@@ -423,7 +423,7 @@ export function AccessManager({
               </>
             ) : (
               <>
-                <Button variant="ghost" onClick={() => setEditing(null)}>{t("forms.cancel")}</Button>
+                <Button variant="ghost" data-modal-cancel onClick={() => setEditing(null)}>{t("forms.cancel")}</Button>
                 <Button onClick={() => setReviewing(true)} disabled={form.name.trim() === ""} data-testid="role-review">{t("access.roles.review")}</Button>
               </>
             )
@@ -474,7 +474,7 @@ export function AccessManager({
         onClose={() => setDeleting(null)}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setDeleting(null)} disabled={pending}>{t("forms.cancel")}</Button>
+            <Button variant="ghost" data-modal-cancel onClick={() => setDeleting(null)} disabled={pending}>{t("forms.cancel")}</Button>
             <Button
               loading={pending}
               data-testid="role-delete-confirm"
@@ -503,7 +503,7 @@ export function AccessManager({
               </>
             ) : (
               <>
-                <Button variant="ghost" onClick={() => setAssigning(null)}>{t("forms.cancel")}</Button>
+                <Button variant="ghost" data-modal-cancel onClick={() => setAssigning(null)}>{t("forms.cancel")}</Button>
                 <Button onClick={() => setAssignReview(true)} data-testid="assign-review">{t("access.roles.review")}</Button>
               </>
             )

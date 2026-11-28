@@ -1,14 +1,15 @@
 import { redirect } from "next/navigation";
 import { can } from "@/lib/access";
 import { RestrictedPage } from "@/components/restricted-page";
-import { fetchJobTitles } from "@/lib/server/api";
+import { fetchDepartments, fetchJobTitles } from "@/lib/server/api";
 import { requireSession } from "@/lib/server/guard";
-import { validCollection, validJobTitleRecord } from "@/lib/server/records";
+import { validCollection, validDepartmentRecord, validJobTitleRecord } from "@/lib/server/records";
 import { getI18n } from "@/lib/i18n/server";
 import { ClearSession } from "@/components/clear-session";
 import { Alert } from "@/components/ui/alert";
 import { EntityManager } from "@/components/org/entity-manager";
-import type { ApiJobTitle } from "@/lib/types";
+import { CompatibilityReport } from "@/components/org/eligibility-panels";
+import type { ApiDepartment, ApiJobTitle } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,9 @@ export default async function JobTitlesPage() {
     validJobTitleRecord,
   );
 
+  const depsRes = can(session.caps, "departments.view") ? validCollection<ApiDepartment>(await fetchDepartments(session.token), validDepartmentRecord) : null;
+  const departmentOptions = (depsRes ?? []).filter((d) => d.is_active).map((d) => ({ id: d.id, name: d.name }));
+
   return (
     <div className="mx-auto w-full max-w-6xl min-w-0">
       {items === null ? (
@@ -49,8 +53,9 @@ export default async function JobTitlesPage() {
           </p>
         </>
       ) : (
-        <EntityManager section="jobTitles" apiPath="/api/job-titles" items={items} canCreate={canCreate} canUpdate={canUpdate} canDelete={canDelete} />
+        <EntityManager section="jobTitles" apiPath="/api/job-titles" items={items} canCreate={canCreate} canUpdate={canUpdate} canDelete={canDelete} departmentOptions={departmentOptions} />
       )}
+      {items !== null && can(session.caps, "employees.view") ? <CompatibilityReport kind="jobTitles" /> : null}
     </div>
   );
 }

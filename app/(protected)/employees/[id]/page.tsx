@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
-import { fetchAccountState, fetchEmployee, fetchEmployees } from "@/lib/server/api";
+import { fetchAccountState, fetchEmployee, fetchEmployeeOrg, fetchEmployees } from "@/lib/server/api";
 import { can } from "@/lib/access";
 import { RestrictedPage } from "@/components/restricted-page";
 import { requireSession } from "@/lib/server/guard";
@@ -14,6 +14,8 @@ import { EmployeeActions } from "@/components/org/employee-actions";
 import { AccountPanel } from "@/components/account/account-panel";
 import { Avatar } from "@/components/account/avatar";
 import { MaskedValue } from "@/components/org/masked-value";
+import { ResponsibilitiesSection } from "@/components/organization/responsibilities";
+import { parseResponsibilities, type OrgAssignmentRow } from "@/lib/org/types";
 import type { AccountStateName, ApiAccountState, ApiEmployee } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -96,6 +98,10 @@ export default async function EmployeeProfilePage({
           validEmployeeRecord,
         )
       : null;
+
+  const orgRes = result !== null && !("notFound" in result) && can(session.caps, "employees.view") ? await fetchEmployeeOrg(session.token, id) : null;
+  const orgResp = orgRes && orgRes.ok ? parseResponsibilities({ data: orgRes.data?.data }) : null;
+  const orgData = orgRes && orgRes.ok ? (orgRes.data?.data as { history?: OrgAssignmentRow[]; can_manage?: boolean } | undefined) : undefined;
 
   if (result === null) {
     return (
@@ -206,6 +212,8 @@ export default async function EmployeeProfilePage({
           isSelf={e.is_self === true}
         />
       ) : null}
+
+      {orgRes ? <ResponsibilitiesSection items={orgResp} history={Array.isArray(orgData?.history) ? orgData.history : undefined} canManage={orgData?.can_manage === true} unavailable={!orgRes.ok} /> : null}
 
       <section className="mt-6 rounded-xl border border-border bg-surface p-5">
         <h2 className="text-xs font-semibold tracking-wider text-foreground-muted uppercase">

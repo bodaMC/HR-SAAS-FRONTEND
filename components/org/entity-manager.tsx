@@ -28,11 +28,12 @@ interface Props {
   canCreate: boolean;
   canUpdate: boolean;
   canDelete: boolean;
+  departmentOptions?: { id: number; name: string }[];
 }
 
-type FormState = { name: string; description: string; is_active: boolean };
+type FormState = { name: string; description: string; is_active: boolean; availability: "all" | "selected"; deptIds: number[] };
 
-export function EntityManager({ section, apiPath, items, canCreate, canUpdate, canDelete }: Props) {
+export function EntityManager({ section, apiPath, items, canCreate, canUpdate, canDelete, departmentOptions }: Props) {
   const { t } = useI18n();
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -40,7 +41,7 @@ export function EntityManager({ section, apiPath, items, canCreate, canUpdate, c
   const [editing, setEditing] = useState<ApiDepartment | null | "new">(null);
   const [viewing, setViewing] = useState<ApiDepartment | null>(null);
   const [deleting, setDeleting] = useState<ApiDepartment | null>(null);
-  const [form, setForm] = useState<FormState>({ name: "", description: "", is_active: true });
+  const [form, setForm] = useState<FormState>({ name: "", description: "", is_active: true, availability: "all", deptIds: [] });
   const [errors, setErrors] = useState<Record<string, string[]>>({});
   const [fatal, setFatal] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -56,13 +57,13 @@ export function EntityManager({ section, apiPath, items, canCreate, canUpdate, c
   }, [items, query, statusFilter]);
 
   const openCreate = () => {
-    setForm({ name: "", description: "", is_active: true });
+    setForm({ name: "", description: "", is_active: true, availability: "all", deptIds: [] });
     setErrors({});
     setFatal(null);
     setEditing("new");
   };
   const openEdit = (item: ApiDepartment) => {
-    setForm({ name: item.name, description: item.description ?? "", is_active: item.is_active });
+    { const j = item as unknown as { department_availability?: "all" | "selected"; department_ids?: number[] }; setForm({ name: item.name, description: item.description ?? "", is_active: item.is_active, availability: j.department_availability === "selected" ? "selected" : "all", deptIds: j.department_ids ?? [] }); }
     setErrors({});
     setFatal(null);
     setEditing(item);
@@ -98,6 +99,7 @@ export function EntityManager({ section, apiPath, items, canCreate, canUpdate, c
           name: form.name.trim(),
           description: form.description.trim() === "" ? null : form.description.trim(),
           is_active: form.is_active,
+          ...(section === "jobTitles" && departmentOptions ? { department_availability: form.availability, department_ids: form.availability === "selected" ? form.deptIds : [] } : {}),
         }),
       });
       if (res.ok) {
@@ -288,7 +290,7 @@ export function EntityManager({ section, apiPath, items, canCreate, canUpdate, c
         onClose={() => !pending && setEditing(null)}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setEditing(null)} disabled={pending}>
+            <Button variant="ghost" data-modal-cancel onClick={() => setEditing(null)} disabled={pending}>
               {t("forms.cancel")}
             </Button>
             <Button onClick={submit} loading={pending} data-testid="entity-submit">
@@ -325,6 +327,22 @@ export function EntityManager({ section, apiPath, items, canCreate, canUpdate, c
             onChange={(v) => setForm((f) => ({ ...f, is_active: v }))}
             disabled={pending}
           />
+          {section === "jobTitles" && departmentOptions ? (
+            <fieldset className="space-y-2 rounded-md border border-border p-3" data-testid="jt-availability">
+              <legend className="px-1 text-sm font-medium text-foreground">{t("jobTitles.availability.label")}</legend>
+              <label className="flex items-center gap-2 text-sm"><input type="radio" name="jt-avail" data-testid="jt-avail-all" checked={form.availability === "all"} onChange={() => setForm((f) => ({ ...f, availability: "all" }))} disabled={pending} />{t("jobTitles.availability.all")}</label>
+              <label className="flex items-center gap-2 text-sm"><input type="radio" name="jt-avail" data-testid="jt-avail-selected" checked={form.availability === "selected"} onChange={() => setForm((f) => ({ ...f, availability: "selected" }))} disabled={pending} />{t("jobTitles.availability.selected")}</label>
+              <p className="text-xs text-foreground-muted">{t("jobTitles.availability.help")}</p>
+              {form.availability === "selected" ? (
+                <div className="max-h-40 space-y-1 overflow-auto" data-testid="jt-dept-list">
+                  {departmentOptions.length === 0 ? <p className="text-xs text-foreground-muted">{t("jobTitles.availability.noDepartments")}</p> : departmentOptions.map((d) => (
+                    <label key={d.id} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={`jt-dept-${d.id}`} checked={form.deptIds.includes(d.id)} disabled={pending} onChange={(e) => setForm((f) => ({ ...f, deptIds: e.target.checked ? [...f.deptIds, d.id] : f.deptIds.filter((x) => x !== d.id) }))} />{d.name}</label>
+                  ))}
+                </div>
+              ) : null}
+              {fieldError("department_ids") ? <p className="text-xs text-danger">{fieldError("department_ids")}</p> : null}
+            </fieldset>
+          ) : null}
         </div>
       </Modal>
 
@@ -380,7 +398,7 @@ export function EntityManager({ section, apiPath, items, canCreate, canUpdate, c
         onClose={() => !pending && setDeleting(null)}
         footer={
           <>
-            <Button variant="ghost" onClick={() => setDeleting(null)} disabled={pending}>
+            <Button variant="ghost" data-modal-cancel onClick={() => setDeleting(null)} disabled={pending}>
               {t("forms.cancel")}
             </Button>
             <Button onClick={confirmDelete} loading={pending} data-testid="entity-delete-confirm">

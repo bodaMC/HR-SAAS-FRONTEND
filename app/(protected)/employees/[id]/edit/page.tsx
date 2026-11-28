@@ -16,6 +16,8 @@ import { Alert } from "@/components/ui/alert";
 import { EmployeeForm } from "@/components/org/employee-form";
 import type { ApiDepartment, ApiEmployee, ApiJobTitle } from "@/lib/types";
 
+import { ManagerScopePanel, CompatibilityReport } from "@/components/org/eligibility-panels";
+
 export const dynamic = "force-dynamic";
 
 export default async function EditEmployeePage({
@@ -90,6 +92,8 @@ export default async function EditEmployeePage({
           manager_id: e.manager_id,
         }))}
       />
+      {can(session.caps, "departments.view") ? <ManagerScopePanel employeeId={result.value.id} departments={deps.filter((d) => d.is_active).map((d) => ({ id: d.id, name: d.name }))} /> : null}
+      {can(session.caps, "employees.view") ? <CompatibilityReport kind="managers" /> : null}
     </div>
   );
 }

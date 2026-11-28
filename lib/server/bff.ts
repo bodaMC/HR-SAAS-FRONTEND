@@ -42,14 +42,40 @@ function failureBody(status: number): { body: Record<string, string>; status: nu
 export const RBAC_CODES: readonly string[] = [
   "delegation_exceeded", "role_protected", "role_in_use", "self_assignment", "self_escalation",
   "last_administrator", "invalid_target", "invalid_role", "forbidden", "not_found",
+  // Phase 3.4 organization refusals
+  "self_target", "position_not_deletable", "department_deleted", "capacity_full", "occupancy_incompatible", "capacity_below_occupancy", "code_taken", "position_archived", "position_not_archived", "parent_invalid", "parent_archived", "parent_unchanged", "org_cycle", "stale_parent",
+  "use_reparent", "has_active_children", "body_not_assignable", "body_has_assignments", "employee_not_eligible", "duplicate_assignment", "primary_conflict",
+  "acting_conflict", "placement_exists", "placement_overlap", "department_has_positions", "placement_type_invalid", "assignment_not_active", "same_employee", "assignment_not_ended", "assignment_not_reinstatable",
+  "assignment_not_correctable", "placement_conflict", "resolution_required", "resolution_invalid", "children_resolution_required",
 ];
+
+const isInt = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x);
+const isDate = (x: unknown): x is string => typeof x === "string" && /^\d{4}-\d{2}-\d{2}$/.test(x);
+
+/** UAT-03/04: the structured conflict description is rebuilt field by field from the backend body. Unknown keys and free text never cross. */
+export function sanitizeConflict(d: unknown): Record<string, unknown> | null {
+  const o = d as { position_id?: unknown; occupancy_type?: unknown; capacity?: unknown; current_primary?: unknown; conflicts?: unknown } | null | undefined;
+  if (!o || !Array.isArray(o.conflicts) || !isInt(o.position_id)) return null;
+  const types = ["primary", "acting", "deputy"], states = ["active", "scheduled", "ended", "cancelled"], acts = ["end", "void", "correct", "reinstate"];
+  const conflicts = o.conflicts.slice(0, 50).flatMap((c) => {
+    const x = c as Record<string, unknown>;
+    if (!isInt(x.assignment_id) || !isInt(x.employee_id) || !types.includes(String(x.type)) || !states.includes(String(x.status)) || !isDate(x.starts_on)) return [];
+    return [{
+      assignment_id: x.assignment_id, employee_id: x.employee_id, employee_name: typeof x.employee_name === "string" ? x.employee_name.slice(0, 200) : null,
+      employee_number: typeof x.employee_number === "string" ? x.employee_number.slice(0, 50) : null, type: x.type, status: x.status, starts_on: x.starts_on,
+      ends_on: isDate(x.ends_on) ? x.ends_on : null, end_cause: typeof x.end_cause === "string" ? x.end_cause.slice(0, 40) : null,
+      actions: Array.isArray(x.actions) ? x.actions.filter((a): a is string => typeof a === "string" && acts.includes(a)) : [],
+    }];
+  });
+  return { position_id: o.position_id, occupancy_type: o.occupancy_type === "multiple" ? "multiple" : "single", capacity: isInt(o.capacity) ? o.capacity : null, current_primary: isInt(o.current_primary) ? o.current_primary : 0, conflicts };
+}
 
 export async function handleMutation(
   req: NextRequest,
   method: "POST" | "PUT" | "DELETE",
   path: string,
   allowedFields: readonly string[],
-  opts: { rbacCodes?: boolean } = {},
+  opts: { rbacCodes?: boolean; scopeEnvelope?: boolean } = {},
 ): Promise<NextResponse> {
   if (!isSameOriginRequest(req)) {
     /* Distinct code: an untrusted/mismatched origin (for example Production
@@ -77,6 +103,17 @@ export async function handleMutation(
           clean[field] = (parsed as Record<string, unknown>)[field];
         }
       }
+      /* UAT-02 nested decisions: rebuilt with only the keys the backend reads. */
+      if (Array.isArray(clean.resolutions)) {
+        clean.resolutions = clean.resolutions.slice(0, 200).map((x) => {
+          const y = (x ?? {}) as Record<string, unknown>;
+          return { assignment_id: y.assignment_id, action: y.action, ...(y.target_position_id !== undefined ? { target_position_id: y.target_position_id } : {}) };
+        });
+      }
+      if ("children" in clean) {
+        const c = (clean.children ?? {}) as Record<string, unknown>;
+        clean.children = { parent_id: c.parent_id ?? null };
+      }
       body = clean;
     } catch {
       return json({ message: "invalid_request" }, 400);
@@ -90,7 +127,11 @@ export async function handleMutation(
     const code = (r.data as { code?: unknown } | null | undefined)?.code;
     if (typeof code === "string" && RBAC_CODES.includes(code)) {
       const f = failureBody(r.status ?? 500);
-      return json({ ...f.body, code }, f.status);
+      /* Only a strict calendar date may accompany a refusal (earliest available start); nothing else from the backend body crosses. */
+      const es = (r.data as { earliest_start?: unknown } | null | undefined)?.earliest_start;
+      const extra = typeof es === "string" && /^\d{4}-\d{2}-\d{2}$/.test(es) ? { earliest_start: es } : {};
+      const conflict = sanitizeConflict(r.data);
+      return json({ ...f.body, code, ...extra, ...(conflict ?? {}) }, f.status);
     }
   }
   if (r.status === 422) {
@@ -109,6 +150,13 @@ export async function handleMutation(
   if (method === "DELETE") {
     return json({ message: "ok" }, 200);
   }
+  if (opts.scopeEnvelope) {
+    /* Manager-scope response has no id: only the strict {scope, department_ids} shape crosses. */
+    const sd = (r.data as { data?: { scope?: unknown; department_ids?: unknown } } | null | undefined)?.data;
+    const okScope = sd && (sd.scope === "none" || sd.scope === "own" || sd.scope === "all" || sd.scope === "departments") && Array.isArray(sd.department_ids) && sd.department_ids.every((x) => Number.isInteger(x));
+    if (!okScope) return json({ message: "unavailable" }, 503);
+    return json({ data: { scope: sd.scope, department_ids: sd.department_ids } }, 200);
+  }
   const data = r.data as { data?: { id?: unknown } } | null | undefined;
   const id = data?.data?.id;
   /* Resource ids are positive integers per the contract; anything else is
@@ -116,5 +164,9 @@ export async function handleMutation(
   if (typeof id !== "number" || !Number.isInteger(id) || id <= 0) {
     return json({ message: "unavailable" }, 503);
   }
-  return json({ data: { id } }, r.status ?? 200);
+  /* UAT-02: a position removal reports how it was applied (erased or removed with history) and the counts. Strictly typed, nothing else. */
+  const sub = (r.data as { data?: { mode?: unknown; summary?: Record<string, unknown> } } | null | undefined)?.data;
+  const mode = sub?.mode === "deleted" || sub?.mode === "removed" ? sub.mode : undefined;
+  const summary = mode && sub?.summary ? Object.fromEntries(["voided", "ended", "moved", "children_reparented"].filter((k) => isInt(sub.summary?.[k])).map((k) => [k, sub.summary?.[k]])) : undefined;
+  return json({ data: { id, ...(mode ? { mode, summary } : {}) } }, r.status ?? 200);
 }

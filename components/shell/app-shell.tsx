@@ -224,6 +224,8 @@ const BREADCRUMB_KEYS: Record<string, string> = {
   departments: "nav.items.departments",
   "job-titles": "nav.items.jobTitles",
   access: "nav.items.rolesPermissions",
+  "organization-chart": "nav.items.orgChart",
+  "organizational-positions": "nav.items.orgPositions",
   profile: "nav.items.myProfile",
   password: "password.changeTitle",
   new: "breadcrumb.new",

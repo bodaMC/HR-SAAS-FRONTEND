@@ -69,6 +69,8 @@ export interface ApiJobTitle {
   name: string;
   description: string | null;
   is_active: boolean;
+  department_availability?: "all" | "selected";
+  department_ids?: number[];
 }
 
 /** Embedded manager shape (verified in EmployeeResource). */
