@@ -22,7 +22,7 @@ export function parseAccess(raw: unknown): Capabilities {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return NO_CAPABILITIES;
   const a = raw as Partial<ApiAccess>;
   if (!Array.isArray(a.permissions)) return NO_CAPABILITIES;
-  const permissions = a.permissions.filter((p): p is string => typeof p === "string" && /^[a-z_]+(\.[a-z_]+){1,2}$/.test(p));
+  const permissions = a.permissions.filter((p): p is string => typeof p === "string" && /^[a-z_]+(\.[a-z_]+){1,3}$/.test(p));
   const roles: AccessRole[] = Array.isArray(a.roles)
     ? a.roles
         .filter((r): r is NonNullable<ApiAccess["roles"]>[number] => typeof r === "object" && r !== null && typeof r.name === "string" && typeof r.id === "number")

@@ -101,6 +101,12 @@ try {
     }
   };
   const resetOrg = () => fetch(MOCK + '/__org', { method: 'DELETE' });
+  // Deterministic sync: wait for the completed mutation response itself (not a flash banner that an earlier action may have left on screen).
+  const submitAndSettle = async (locator, pathPart, method = 'POST') => {
+    const done = page.waitForResponse((r) => r.request().method() === method && new URL(r.url()).pathname.includes(pathPart));
+    await locator.click();
+    return done;
+  };
   const orgLog = async () => (await (await fetch(MOCK + '/__org')).json()).log;
   const HRTOK = 'mock-sanctum-token-hr';
   const api = (method, p, body) => fetch(MOCK + '/api/v1' + p, { method, headers: { Authorization: 'Bearer ' + HRTOK, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(body) });
@@ -279,7 +285,7 @@ await page.getByTestId('org-viewport').scrollIntoViewIfNeeded();
   await page.getByTestId('pos-form-submit').click();
   check('duplicate code is refused with an explanation', (await page.getByTestId('pos-form-error').innerText()).includes('already used'));
   await page.locator('#pf-code').fill('QA1'); await page.locator('#pf-title').fill('Quality Lead'); await page.locator('#pf-parent').selectOption({ label: 'Engineering Manager (ENG)' });
-  await page.getByTestId('pos-form-submit').click();
+  await submitAndSettle(page.getByTestId('pos-form-submit'), '/positions');
   await page.getByTestId('pos-flash').waitFor();
   await page.getByText('Quality Lead').first().waitFor({ timeout: 8000 }).catch(() => {});
   check('position created and listed', (await page.getByText('Quality Lead').first().isVisible()) && (await orgLog()).some((l) => l.path.endsWith('/positions') && l.body.parent_id === 4));
@@ -287,7 +293,7 @@ await page.getByTestId('org-viewport').scrollIntoViewIfNeeded();
   await page.locator('#as-emp').selectOption({ label: 'Karim Nabil · Senior Engineer' }).catch(() => {});
   await page.locator('#as-emp').selectOption({ index: 1 });
   await page.locator('#as-reason').fill(R);
-  await page.getByTestId('assign-submit').click();
+  await submitAndSettle(page.getByTestId('assign-submit'), '/positions/6/assignments');
   await page.getByTestId('pos-flash').waitFor();
   check('assignment created', (await orgLog()).some((l) => l.path.endsWith('/positions/6/assignments') && l.body.type === 'primary'));
   await page.getByTestId('pos-assign-2').click();
@@ -301,7 +307,7 @@ await page.getByTestId('org-viewport').scrollIntoViewIfNeeded();
   await page.getByTestId('pos-details-3').click();
   await page.getByTestId('details-history').waitFor({ timeout: 8000 }).catch(() => {}); await page.getByTestId('details-assignment-2').waitFor({ timeout: 8000 }).catch(() => {});
   check('details show current assignments and history', await page.getByTestId('details-assignment-2').isVisible() && await page.getByTestId('details-history').isVisible());
-  await page.getByTestId('details-end-7').click(); await page.locator('#ae-reason').fill(R); await page.getByTestId('assignment-end-submit').click();
+  await page.getByTestId('details-end-7').click(); await page.locator('#ae-reason').fill(R); await submitAndSettle(page.getByTestId('assignment-end-submit'), '/assignments/7/end');
   await page.getByTestId('pos-flash').waitFor();
   check('deputy assignment ended', (await orgLog()).some((l) => l.path.endsWith('/assignments/7/end')));
   // ---- FINAL-V3 corrections (simulated backend: UI behaviour only; the rules are proven on Laravel + PostgreSQL) ----

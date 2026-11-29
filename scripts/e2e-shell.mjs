@@ -144,14 +144,16 @@ try {
   check('Organization section visible', await sidebar.getByText('Organization', { exact: true }).isVisible());
   check('Dashboard link is active', (await sidebar.getByRole('link', { name: /Dashboard/ }).getAttribute('aria-current')) === 'page');
   const plannedBadges = await sidebar.getByText('Soon').count();
+  // Phase 3.5 (intentional change): Projects left the Soon list and became a live link (7 -> 6 Soon badges, 7 -> 8 links).
   // FINAL-V2: a bootstrapped Owner has exactly the HR role: Administration shows Roles & Permissions only (no schedules/holidays/audit/settings).
-  check('endpoint-backed modules carry Soon badge', plannedBadges === 7, `badges=${plannedBadges}`);
+  check('endpoint-backed modules carry Soon badge', plannedBadges === 6, `badges=${plannedBadges}`);
   const roadmapBadges = await sidebar.getByText('Roadmap').count();
   // Phase 3.4 (intentional change): Organization Structure left the roadmap (4 -> 3 Roadmap badges) and became two live links, Organization Chart and Positions (5 -> 7 links for an HR-bootstrapped owner).
   check('no-endpoint modules carry Roadmap badge', roadmapBadges === 3, `badges=${roadmapBadges}`);
   const plannedLinkCount = await sidebar.getByRole('link').count();
   // Phase 3.2 (intentional change): 4 -> 5 links, Roles & Permissions is a new active Administration module.
-  check('only active items are links', plannedLinkCount === 7, `links=${plannedLinkCount}`);
+  // Phase 3.5 (intentional change): 7 -> 8 links. My Projects is a new active Workspace link for everyone; Projects and Project Settings stay hidden without a projects permission.
+  check('only active items are links', plannedLinkCount === 8, `links=${plannedLinkCount}`);
   check('no Super Admin entry', await sidebar.getByText(/super\s*admin/i).count() === 0);
 
   // ---- 2b. Nav active state on nested routes (Phase 3 visual review) ----

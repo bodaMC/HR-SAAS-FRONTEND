@@ -7,6 +7,8 @@ import { requireSession } from "@/lib/server/guard";
 import { validCollection, validEmployeeRecord, validSingle } from "@/lib/server/records";
 import { getI18n } from "@/lib/i18n/server";
 import { formatDate } from "@/lib/i18n/format";
+import { fetchEligibility } from "@/lib/server/api";
+import { MyProjects, type MineRow } from "@/components/projects/my-projects";
 import { ClearSession } from "@/components/clear-session";
 import { Alert } from "@/components/ui/alert";
 import { StatusPill } from "@/components/org/pill";
@@ -171,6 +173,9 @@ export default async function EmployeeProfilePage({
     { label: t("profile.trainee"), value: e.is_trainee ? t("profile.yes") : t("profile.no") },
   ];
 
+  const projRes = await fetchEligibility<{ data: MineRow[] }>(session.token, `/employees/${e.id}/projects`);
+  const projRows = projRes.ok && Array.isArray(projRes.data?.data) ? projRes.data.data : null;
+
   return (
     <div className="mx-auto w-full max-w-4xl min-w-0">
       <Link href={`/employees${fromQs}`} className="text-sm font-medium text-brand-strong hover:underline" data-testid="profile-back">
@@ -267,6 +272,12 @@ export default async function EmployeeProfilePage({
           </ul>
         )}
       </section>
+      ) : null}
+      {projRows ? (
+        <section data-testid="employee-projects" className="mt-6">
+          <h2 className="mb-2 text-sm font-semibold text-foreground">{t("projects.title")}</h2>
+          <MyProjects rows={projRows} manage={can(session.caps, "projects.members.manage.any") && e.is_self !== true ? { employeeId: e.id, employeeName: name } : undefined} />
+        </section>
       ) : null}
     </div>
   );

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { Pencil, Trash2 } from "lucide-react";
 import { failureKey, readFailureCode, type FailureCode } from "@/lib/api-errors";
 import { useI18n } from "@/lib/i18n/client";
+import { ProjectImpact } from "@/components/projects/project-impact";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
@@ -74,6 +75,7 @@ export function EmployeeActions({ id, name }: { id: number; name: string }) {
         <p className="mt-2 text-sm text-foreground">
           {t("profile.deleteConfirm", { name })}
         </p>
+        <ProjectImpact employeeId={id} action="delete" />
       </Modal>
     </div>
   );

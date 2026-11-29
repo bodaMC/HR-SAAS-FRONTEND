@@ -27,6 +27,9 @@ const CODE_PATTERNS: ReadonlyArray<[RegExp, string]> = [
   [/selected .+ is invalid\.?$/i, "invalid"],
 ];
 
+/** Nested Laravel keys such as assignments.0.employee_id (lower-case tokens and small indexes only). */
+const NESTED_KEY = /^[a-z_]+(\.\d{1,3})?(\.[a-z_]+)*$/;
+
 function toCode(message: string): string {
   for (const [pattern, code] of CODE_PATTERNS) {
     if (pattern.test(message)) return code;
@@ -48,10 +51,17 @@ export function sanitize422(data: unknown, allowedFields: readonly string[]): Sa
   const errors = (data as { errors?: unknown }).errors;
   if (typeof errors !== "object" || errors === null || Array.isArray(errors)) return null;
   const out: Record<string, string[]> = {};
-  for (const field of allowedFields) {
+  /* Project endpoints also send stable lang keys per field ("codes"). They are strictly token-checked and win over the text mapping, so a localized backend sentence is never collapsed to "invalid". */
+  const rawCodes = (data as { codes?: unknown }).codes;
+  const stable = (key: string): string[] => {
+    const v = typeof rawCodes === "object" && rawCodes !== null && !Array.isArray(rawCodes) ? (rawCodes as Record<string, unknown>)[key] : null;
+    return Array.isArray(v) ? [...new Set(v.filter((c): c is string => typeof c === "string" && /^[a-z_]{1,40}$/.test(c)))].slice(0, 5) : [];
+  };
+  const keys = Object.keys(errors as object).filter((k) => allowedFields.includes(k) || (NESTED_KEY.test(k) && allowedFields.includes(k.split(".")[0]))).slice(0, 60);
+  for (const field of keys) {
     const messages = (errors as Record<string, unknown>)[field];
     if (!Array.isArray(messages)) continue;
-    const codes = [...new Set(messages.filter((m): m is string => typeof m === "string").map(toCode))];
+    const codes = stable(field).length > 0 ? stable(field) : [...new Set(messages.filter((m): m is string => typeof m === "string").map(toCode))];
     if (codes.length > 0) out[field] = codes;
   }
   return { message: "validation", errors: out };

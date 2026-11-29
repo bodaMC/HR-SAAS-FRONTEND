@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, Copy, KeyRound, Link2, UserCheck, UserMinus, UserPlus, UserX, ShieldAlert, LogOut } from "lucide-react";
 import { useI18n } from "@/lib/i18n/client";
+import { ProjectImpact } from "@/components/projects/project-impact";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
@@ -53,6 +54,8 @@ export function AccountPanel({
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState("active");
   const [termDate, setTermDate] = useState("");
+  const [readyImpact, setReadyImpact] = useState<string | null>(null);
+  const impactKey = `${employeeId}:${termDate}`;
   const [oneTime, setOneTime] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [query, setQuery] = useState("");
@@ -80,6 +83,7 @@ export function AccountPanel({
   const a = state.actions;
 
   const openDialog = (k: Kind) => {
+    setReadyImpact(null);
     setOpen(k); setError(null); setFieldErrors({}); setReason(""); setConfirmed(false); setPassword(""); setStatus("active"); setEmail(defaultEmail); setTermDate(""); setQuery(""); setCandidates(null); setPicked(null);
   };
   const close = () => { if (!pending) setOpen(null); };
@@ -94,7 +98,7 @@ export function AccountPanel({
   };
 
   const submit = async () => {
-    if (!open || pending) return;
+    if (!open || pending || !canSubmit) return;
     setPending(true); setError(null); setFieldErrors({});
     const base = { confirm_employee_uuid: state.employee_uuid, reason: reason.trim() };
     let r: Result;
@@ -143,7 +147,7 @@ export function AccountPanel({
     terminate: "lifecycle.terminateConfirm", "reactivate-employee": "lifecycle.reactivateEmployeeConfirm",
   };
   const needsReason = open !== null && open !== "create";
-  const canSubmit = confirmed && (!needsReason || reason.trim().length >= 10) && (open !== "create" || email.trim() !== "") && (open !== "link" || picked !== null);
+  const canSubmit = confirmed && (!needsReason || reason.trim().length >= 10) && (open !== "create" || email.trim() !== "") && (open !== "link" || picked !== null) && (open !== "terminate" || readyImpact === impactKey);
   const stateLabel = t(`account.states.${state.state}`);
 
   const btn = (k: Kind, label: string, icon: React.ReactNode, danger = false) => (
@@ -226,7 +230,12 @@ export function AccountPanel({
         ) : null}
         {open === "terminate" ? (
           <div className="mt-3">
-            <TextField id="acc-term-date" label={t("lifecycle.terminationDate")} type="date" value={termDate} onChange={setTermDate} error={fieldErr("termination_date")} disabled={pending} dir="ltr" />
+            <TextField id="acc-term-date" label={t("lifecycle.terminationDate")} type="date" value={termDate} onChange={(date) => {
+              setReadyImpact(null);
+              setConfirmed(false);
+              setTermDate(date);
+            }} error={fieldErr("termination_date")} disabled={pending} dir="ltr" />
+            <ProjectImpact key={impactKey} employeeId={employeeId} action="terminate" date={termDate} onReady={setReadyImpact} />
           </div>
         ) : null}
         {needsReason ? (

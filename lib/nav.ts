@@ -87,6 +87,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { labelKey: "dashboard", icon: LayoutDashboard, href: "/", status: "active", badgeKey: "soon" },
       { labelKey: "myProfile", icon: UserRound, href: "/profile", status: "active", badgeKey: "soon" },
+      { labelKey: "myProjects", icon: FolderKanban, href: "/my-projects", status: "active", badgeKey: "soon" },
     ],
   },
   {
@@ -97,7 +98,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { labelKey: "jobTitles", icon: BriefcaseBusiness, href: "/job-titles", status: "active", needs: ["job_titles.view"], lockedWithout: true, badgeKey: "soon" },
       { labelKey: "orgChart", icon: Network, href: "/organization-chart", status: "active", badgeKey: "soon" },
       { labelKey: "orgPositions", icon: ListTree, href: "/organizational-positions", status: "active", needs: ["organization.positions.manage", "organization.assignments.manage", "organization.reporting.manage", "organization.history.view"], badgeKey: "soon" },
-      { labelKey: "projects", icon: FolderKanban, status: "planned", badgeKey: "soon" },
+      { labelKey: "projects", icon: FolderKanban, href: "/projects", status: "active", needs: ["projects.view.any", "projects.view.managed", "projects.view.department"], badgeKey: "soon" },
+      { labelKey: "projectSettings", icon: Settings, href: "/project-settings", status: "active", needs: ["projects.roles.configure"], badgeKey: "soon" },
     ],
   },
   {

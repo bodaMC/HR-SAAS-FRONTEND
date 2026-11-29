@@ -47,6 +47,9 @@ export const RBAC_CODES: readonly string[] = [
   "use_reparent", "has_active_children", "body_not_assignable", "body_has_assignments", "employee_not_eligible", "duplicate_assignment", "primary_conflict",
   "acting_conflict", "placement_exists", "placement_overlap", "department_has_positions", "placement_type_invalid", "assignment_not_active", "same_employee", "assignment_not_ended", "assignment_not_reinstatable",
   "assignment_not_correctable", "placement_conflict", "resolution_required", "resolution_invalid", "children_resolution_required",
+  // Phase 3.5 project refusals
+  "project_closed", "legacy_project_not_migrated", "staffing_closed", "transition_not_allowed", "preview_stale", "project_not_deletable", "project_removal_preview_required",
+  "effective_dated_assignment_required", "main_manager_seat_taken", "acting_manager_seat_taken", "self_management_change", "assignment_not_current", "role_class_locked", "scope_in_use", "scope_closed", "parent_scope_closed", "invalid_date", "scope_filter_invalid",
 ];
 
 const isInt = (x: unknown): x is number => typeof x === "number" && Number.isInteger(x);
@@ -75,7 +78,7 @@ export async function handleMutation(
   method: "POST" | "PUT" | "DELETE",
   path: string,
   allowedFields: readonly string[],
-  opts: { rbacCodes?: boolean; scopeEnvelope?: boolean } = {},
+  opts: { rbacCodes?: boolean; scopeEnvelope?: boolean; envelope?: boolean } = {},
 ): Promise<NextResponse> {
   if (!isSameOriginRequest(req)) {
     /* Distinct code: an untrusted/mismatched origin (for example Production
@@ -110,6 +113,15 @@ export async function handleMutation(
           return { assignment_id: y.assignment_id, action: y.action, ...(y.target_position_id !== undefined ? { target_position_id: y.target_position_id } : {}) };
         });
       }
+      /* Phase 3.5 nested bodies are rebuilt key by key; anything else (for example an allocation field) never crosses. */
+      if (Array.isArray(clean.assignments)) {
+        const keys = ["employee_id", "project_role_id", "scope_type", "subproject_id", "phase_id", "starts_on", "ends_on", "notes"];
+        clean.assignments = clean.assignments.slice(0, 200).map((x) => Object.fromEntries(keys.filter((k) => k in ((x ?? {}) as object)).map((k) => [k, (x as Record<string, unknown>)[k]])));
+      }
+      if (Array.isArray(clean.items)) {
+        clean.items = clean.items.slice(0, 50).map((x) => ({ code: (x as Record<string, unknown>)?.code, name: (x as Record<string, unknown>)?.name, name_ar: (x as Record<string, unknown>)?.name_ar ?? null }));
+      }
+      if (Array.isArray(clean.restore_assignment_ids)) clean.restore_assignment_ids = clean.restore_assignment_ids.slice(0, 200);
       if ("children" in clean) {
         const c = (clean.children ?? {}) as Record<string, unknown>;
         clean.children = { parent_id: c.parent_id ?? null };
@@ -131,7 +143,10 @@ export async function handleMutation(
       const es = (r.data as { earliest_start?: unknown } | null | undefined)?.earliest_start;
       const extra = typeof es === "string" && /^\d{4}-\d{2}-\d{2}$/.test(es) ? { earliest_start: es } : {};
       const conflict = sanitizeConflict(r.data);
-      return json({ ...f.body, code, ...extra, ...(conflict ?? {}) }, f.status);
+      /* Blocker tokens (why a removal or deletion is refused) cross only as strict lower-case tokens. */
+      const bl = (r.data as { blockers?: unknown } | null | undefined)?.blockers;
+      const tokens = typeof bl === "string" ? bl.split(",").filter((t) => /^[a-z_]{1,40}$/.test(t)).slice(0, 10) : [];
+      return json({ ...f.body, code, ...extra, ...(tokens.length ? { blockers: tokens } : {}), ...(conflict ?? {}) }, f.status);
     }
   }
   if (r.status === 422) {
@@ -149,6 +164,11 @@ export async function handleMutation(
    * reported as unavailable instead of leaking unknown content. */
   if (method === "DELETE") {
     return json({ message: "ok" }, 200);
+  }
+  if (opts.envelope) {
+    /* Phase 3.5 project responses (previews, detail, created ids) are the backend's own minimized projection; only the data envelope crosses. */
+    const d = (r.data as { data?: unknown; message?: unknown } | null | undefined) ?? {};
+    return json({ data: d.data ?? null, ...(typeof d.message === "string" ? { message: d.message.slice(0, 40) } : {}) }, r.status ?? 200);
   }
   if (opts.scopeEnvelope) {
     /* Manager-scope response has no id: only the strict {scope, department_ids} shape crosses. */

@@ -1,10 +1,10 @@
 "use client";
 import { failureKey, readFailureCode } from "@/lib/api-errors";
 
-export interface OrgCallResult { ok: boolean; status: number; code: string | null; errors: Record<string, string[]>; data: unknown; earliestStart: string | null }
+export interface OrgCallResult { ok: boolean; status: number; code: string | null; errors: Record<string, string[]>; data: unknown; earliestStart: string | null; blockers?: string[] }
 
 /** Same-origin BFF call. Failure bodies are app-owned (status-keyed message, optional stable code, sanitized field errors). */
-export async function orgCall(method: "GET" | "POST" | "PUT", url: string, body?: unknown): Promise<OrgCallResult> {
+export async function orgCall(method: "GET" | "POST" | "PUT" | "DELETE", url: string, body?: unknown): Promise<OrgCallResult> {
   try {
     const res = await fetch(url, {
       method,
@@ -19,6 +19,7 @@ export async function orgCall(method: "GET" | "POST" | "PUT", url: string, body?
       earliestStart: typeof d.earliest_start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d.earliest_start) ? d.earliest_start : null,
       ok: res.ok, status: res.status, data,
       code: typeof d.code === "string" ? d.code : null,
+      blockers: Array.isArray((d as { blockers?: unknown }).blockers) ? ((d as { blockers: unknown[] }).blockers).filter((b): b is string => typeof b === "string") : [],
       errors: typeof d.errors === "object" && d.errors !== null ? (d.errors as Record<string, string[]>) : {},
     };
   } catch {

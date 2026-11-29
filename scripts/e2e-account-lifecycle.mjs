@@ -55,11 +55,11 @@ try {
   await assertPortFree(BASE + '/login', 'app');
 
   const mockChild = spawnBg([mockScript]);
-  const appChild = spawnBg([nextBin, 'start', '-p', '3000'], { ORBIT_API_BASE_URL: `${MOCK}/api/v1`, ORBIT_APP_ORIGIN: 'http://127.0.0.1:3000', ORBIT_ALLOW_INSECURE_LOCAL_ORIGIN: 'true' });
+  const appChild = spawnBg([nextBin, 'start', '-H', '127.0.0.1', '-p', new URL(BASE).port], { ORBIT_API_BASE_URL: `${MOCK}/api/v1`, ORBIT_APP_ORIGIN: BASE, ORBIT_ALLOW_INSECURE_LOCAL_ORIGIN: 'true' });
   if (!(await waitForServer(`${MOCK}/api/v1/auth/me`, mockChild))) throw new Error('mock did not start');
   if (!(await waitForServer(BASE + '/login', appChild))) throw new Error('app did not start');
 
-  browser = await chromium.launch();
+  browser = await chromium.launch({ channel: process.env.E2E_BROWSER_CHANNEL });
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   const shot = (pg, name) => pg.screenshot({ path: `${SHOTS}${name}.png`, fullPage: true });
@@ -86,6 +86,50 @@ try {
   await page.getByTestId('account-panel').waitFor();
   check('HR sees account panel in no_login state', (await page.getByTestId('account-state').getAttribute('data-state')) === 'no_login');
   await page.waitForLoadState('networkidle');
+  // Hold the refresh until the dialog has rendered its new date and confirmation state.
+  const impactUrl = '**/api/projects/employee/3/impact?**';
+  const date = '2027-01-03';
+  let pendingRefresh;
+  const refreshing = new Promise((resolve) => { pendingRefresh = resolve; });
+  let attempts = 0;
+  const impact = (cancelling) => ({ data: { ending: 0, cancelling, projects_count: 0, hidden_projects: 0, vacated_main_manager: 0, projects: [] } });
+  await page.route(impactUrl, async (route) => {
+    const selected = new URL(route.request().url()).searchParams.get('date');
+    if (!selected) return route.fulfill({ json: impact(1) });
+    if (selected !== date) throw new Error('Unexpected termination preview date');
+    if (++attempts === 1) { pendingRefresh(route); return; }
+    return route.fulfill({ json: impact(0) });
+  });
+  await page.getByTestId('account-terminate').click();
+  await page.getByTestId('project-impact').waitFor();
+  await page.locator('#acc-reason').fill('Synthetic termination preview regression');
+  const confirm = page.getByTestId('account-dialog-confirm');
+  const checkbox = page.getByTestId('account-dialog-target-confirm');
+  await checkbox.check();
+  check('initial impact enables confirmation', await confirm.isEnabled());
+  await page.locator('#acc-term-date').fill(date);
+  const held = await refreshing;
+  await checkbox.check();
+  check('date change hides stale impact and blocks confirmation during refresh',
+    await page.getByTestId('project-impact').count() === 0 && await confirm.isDisabled());
+  await held.fulfill({ status: 503, json: { message: 'unavailable' } });
+  const retry = page.getByRole('button', { name: 'Try again' });
+  await retry.waitFor();
+  check('failed refresh keeps impact hidden and confirmation blocked',
+    await page.getByTestId('project-impact').count() === 0 && await confirm.isDisabled());
+  await retry.click();
+  await page.waitForFunction(() => !document.querySelector('[data-testid=account-dialog-confirm]')?.disabled);
+  const terminateUrl = '**/api/employees/3/terminate';
+  let submitted;
+  await page.route(terminateUrl, async (route) => {
+    submitted = route.request().postDataJSON();
+    await route.fulfill({ json: { data: {} } });
+  });
+  await confirm.click();
+  await confirm.waitFor({ state: 'hidden' });
+  check('successful zero-impact retry allows termination with the refreshed date', submitted?.termination_date === date);
+  await page.unroute(terminateUrl);
+  await page.unroute(impactUrl);
   await page.getByTestId('account-create').click();
   check('create: confirm disabled until the target is confirmed', await page.getByTestId('account-dialog-confirm').isDisabled());
   await page.getByTestId('account-dialog-target-confirm').check();
