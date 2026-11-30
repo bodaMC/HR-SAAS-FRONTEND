@@ -92,6 +92,7 @@ export function validEmployeeRecord(v: unknown): boolean {
   /* Phase 3.3: user_id / user are no longer exposed. The record states only whether an account is linked. */
   if (typeof v.has_account !== "boolean") return false;
   if (!(v.employment_type === null || v.employment_type === "full_time" || v.employment_type === "part_time" || v.employment_type === "contract")) return false;
+  if (v.payment_basis !== undefined && v.payment_basis !== "monthly" && v.payment_basis !== "hourly") return false;
   if (typeof v.is_trainee !== "boolean" || typeof v.has_picture !== "boolean") return false;
   if (!("hire_date" in v) || !isNullableDate(v.hire_date)) return false;
   if (!("termination_date" in v) || !isNullableDate(v.termination_date)) return false;

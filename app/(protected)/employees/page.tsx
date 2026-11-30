@@ -63,10 +63,13 @@ export default async function EmployeesPage({
 
   const scope = ["former", "all"].includes(one(sp.scope)) ? one(sp.scope) : "";
   const employmentType = ["full_time", "part_time", "contract", "none"].includes(one(sp.employment_type)) ? one(sp.employment_type) : "";
+  const canViewPaymentBasis = can(session.caps, "work_policies.view");
+  const paymentBasis = canViewPaymentBasis && ["monthly", "hourly"].includes(one(sp.payment_basis)) ? one(sp.payment_basis) : "";
   const isTrainee = ["0", "1"].includes(one(sp.is_trainee)) ? one(sp.is_trainee) : "";
   const qs = new URLSearchParams();
   if (scope) qs.set("scope", scope);
   if (employmentType) qs.set("employment_type", employmentType);
+  if (paymentBasis) qs.set("payment_basis", paymentBasis);
   if (isTrainee) qs.set("is_trainee", isTrainee);
   if (search) qs.set("search", search);
   if (departmentId) qs.set("department_id", departmentId);
@@ -122,11 +125,13 @@ export default async function EmployeesPage({
           employment_status: status,
           scope,
           employment_type: employmentType,
+          payment_basis: paymentBasis,
           is_trainee: isTrainee,
         }}
         departments={departments.map((d) => ({ id: String(d.id), name: d.name }))}
         jobTitles={jobTitles.map((j) => ({ id: String(j.id), name: j.name }))}
         managers={allEmployees.map((e) => ({ id: String(e.id), name: nameOf(e) }))}
+        canViewPaymentBasis={canViewPaymentBasis}
       >
       {employees === null ? (
         <p data-testid="employees-unavailable" role="alert" className="mt-6 text-sm text-foreground-muted">
@@ -159,6 +164,7 @@ export default async function EmployeesPage({
                 <StatusPill status={e.employment_status} label={statusLabel(e.employment_status)} />
               </div>
               <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                {canViewPaymentBasis && <div><dt className="text-xs text-foreground-muted">{t("employees.paymentBasis")}</dt><dd>{t(e.payment_basis === "hourly" ? "employees.basisHourly" : "employees.basisMonthly")}</dd></div>}
                 <div className="min-w-0">
                   <dt className="text-xs text-foreground-muted">{t("employees.colDepartment")}</dt>
                   <dd className="break-words text-foreground">
@@ -197,6 +203,7 @@ export default async function EmployeesPage({
                 <th className="px-4 py-3 text-start font-semibold">{t("employees.colEmail")}</th>
                 <th className="px-4 py-3 text-start font-semibold">{t("employees.colDepartment")}</th>
                 <th className="px-4 py-3 text-start font-semibold">{t("employees.colJobTitle")}</th>
+                {canViewPaymentBasis && <th className="px-4 py-3 text-start font-semibold">{t("employees.paymentBasis")}</th>}
                 <th className="px-4 py-3 text-start font-semibold">{t("employees.colStatus")}</th>
                 <th className="px-4 py-3 text-start font-semibold">{t("employees.colActions")}</th>
               </tr>
@@ -217,6 +224,7 @@ export default async function EmployeesPage({
                   <td className="px-4 py-3 text-foreground-muted">
                     {e.job_title?.name ?? t("employees.unassigned")}
                   </td>
+                  {canViewPaymentBasis && <td className="px-4 py-3 text-foreground-muted">{t(e.payment_basis === "hourly" ? "employees.basisHourly" : "employees.basisMonthly")}</td>}
                   <td className="px-4 py-3">
                     <StatusPill status={e.employment_status} label={statusLabel(e.employment_status)} />
                   </td>

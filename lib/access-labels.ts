@@ -28,6 +28,11 @@ const LABELS: Record<string, { en: string; ar: string }> = {
   "permissions.manage": { en: "Change role permissions", ar: "تغيير صلاحيات الأدوار" },
   "audit_logs.view": { en: "View audit logs", ar: "عرض سجلات التدقيق" },
   "company_settings.manage": { en: "Manage company settings", ar: "إدارة إعدادات الشركة" },
+  "work_policies.view": { en: "View work policies", ar: "عرض سياسات العمل" },
+  "work_policies.manage": { en: "Manage work policies", ar: "إدارة سياسات العمل" },
+  "work_policies.assignments.manage": { en: "Manage work schedule assignments and payment basis", ar: "إدارة تعيينات جداول العمل وأساس الدفع" },
+  "work_policies.overtime_multiplier.view": { en: "View employee overtime multipliers", ar: "عرض معامل العمل الإضافي للموظفين" },
+  "work_policies.overtime_multiplier.manage": { en: "Manage employee overtime multipliers", ar: "إدارة معامل العمل الإضافي للموظفين" },
   "work_schedules.manage": { en: "Manage work schedules and holidays", ar: "إدارة جداول العمل والعطلات" },
 };
 

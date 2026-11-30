@@ -109,6 +109,7 @@ export interface ApiEmployee {
   /** True when this record is the signed-in user's own: employee CRUD on it is refused (self-service covers phone and picture). */
   is_self?: boolean;
   employment_type: "full_time" | "part_time" | "contract" | null;
+  payment_basis?: "monthly" | "hourly";
   is_trainee: boolean;
   has_picture: boolean;
   picture_version: number | null;

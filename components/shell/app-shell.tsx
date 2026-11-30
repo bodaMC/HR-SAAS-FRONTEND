@@ -230,6 +230,7 @@ const BREADCRUMB_KEYS: Record<string, string> = {
   projects: "nav.items.projects",
   "my-projects": "nav.items.myProjects",
   "project-settings": "nav.items.projectSettings",
+  "work-policies": "nav.items.workPolicies",
   password: "password.changeTitle",
   new: "breadcrumb.new",
   edit: "breadcrumb.edit",

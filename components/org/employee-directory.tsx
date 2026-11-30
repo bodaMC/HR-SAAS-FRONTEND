@@ -25,6 +25,7 @@ export interface FilterValues {
   /** Phase 3.3: "" = current employees (the backend default), "former" or "all". */
   scope: string;
   employment_type: string;
+  payment_basis: string;
   is_trainee: string;
 }
 
@@ -43,12 +44,14 @@ export function EmployeeDirectory({
   departments,
   jobTitles,
   managers,
+  canViewPaymentBasis,
   children,
 }: {
   initial: FilterValues;
   departments: Option[];
   jobTitles: Option[];
   managers: Option[];
+  canViewPaymentBasis: boolean;
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -95,6 +98,7 @@ export function EmployeeDirectory({
       employment_status: "",
       scope: "",
       employment_type: "",
+      payment_basis: "",
       is_trainee: "",
     };
     latest.current = empty;
@@ -221,6 +225,18 @@ export function EmployeeDirectory({
           ))}
           <option value="none">{t("employees.typeNone")}</option>
         </select>
+        {canViewPaymentBasis && <select
+          name="payment_basis"
+          value={values.payment_basis}
+          onChange={(e) => change("payment_basis", e.target.value)}
+          aria-label={t("employees.paymentBasis")}
+          data-testid="filter-payment-basis"
+          className={SELECT_CLASS}
+        >
+          <option value="">{t("employees.paymentBasis")}: {t("employees.all")}</option>
+          <option value="monthly">{t("employees.paymentBasis")}: {t("employees.basisMonthly")}</option>
+          <option value="hourly">{t("employees.paymentBasis")}: {t("employees.basisHourly")}</option>
+        </select>}
         <select
           name="is_trainee"
           value={values.is_trainee}

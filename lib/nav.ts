@@ -116,7 +116,7 @@ export const NAV_SECTIONS: NavSection[] = [
     labelKey: "administration",
     items: [
       { labelKey: "rolesPermissions", icon: KeyRound, href: "/access", status: "active", needs: ["roles.view", "roles.assign", "permissions.view"], badgeKey: "soon" },
-      { labelKey: "workSchedules", icon: CalendarClock, status: "planned", needs: ["work_schedules.manage"], badgeKey: "soon" },
+      { labelKey: "workPolicies", icon: CalendarClock, href: "/work-policies", status: "active", needs: ["work_policies.view"], badgeKey: "soon" },
       { labelKey: "holidays", icon: Palmtree, status: "planned", needs: ["work_schedules.manage"], badgeKey: "soon" },
       { labelKey: "companySettings", icon: Settings, status: "roadmap", needs: ["company_settings.manage"], badgeKey: "roadmap" },
       { labelKey: "approvalWorkflows", icon: Workflow, status: "roadmap", needs: ["approval_workflows.manage"], badgeKey: "roadmap" },
