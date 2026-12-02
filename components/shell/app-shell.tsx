@@ -24,6 +24,7 @@ import { ChevronRight, Lock, Menu, PanelLeftClose, PanelLeftOpen, X } from "luci
 import { BrandLogo } from "@/components/brand-logo";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { NotificationBell } from "@/components/shell/notification-bell";
 import { UserMenu } from "@/components/shell/user-menu";
 import { navForUser } from "@/lib/nav";
 import type { Capabilities } from "@/lib/access";
@@ -231,6 +232,7 @@ const BREADCRUMB_KEYS: Record<string, string> = {
   "my-projects": "nav.items.myProjects",
   "project-settings": "nav.items.projectSettings",
   "work-policies": "nav.items.workPolicies",
+  "leave-types": "nav.items.leaveTypes",
   password: "password.changeTitle",
   new: "breadcrumb.new",
   edit: "breadcrumb.edit",
@@ -532,6 +534,7 @@ export function AppShell({
             </ol>
           </nav>
           <div className="ms-auto flex items-center gap-2">
+            <NotificationBell />
             <LanguageSwitcher />
             <ThemeToggle />
           </div>

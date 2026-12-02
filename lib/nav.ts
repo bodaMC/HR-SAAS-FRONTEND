@@ -30,7 +30,9 @@ import {
   CalendarClock,
   CalendarDays,
   ClipboardCheck,
+  ClipboardList,
   Clock3,
+  FileText,
   FolderKanban,
   LayoutDashboard,
   ListTree,
@@ -88,6 +90,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { labelKey: "dashboard", icon: LayoutDashboard, href: "/", status: "active", badgeKey: "soon" },
       { labelKey: "myProfile", icon: UserRound, href: "/profile", status: "active", badgeKey: "soon" },
       { labelKey: "myProjects", icon: FolderKanban, href: "/my-projects", status: "active", badgeKey: "soon" },
+      // Phase 4.1.C: every employee can submit requests and follow their own approvals.
+      { labelKey: "myRequests", icon: FileText, href: "/my-requests", status: "active", badgeKey: "soon" },
     ],
   },
   {
@@ -108,7 +112,9 @@ export const NAV_SECTIONS: NavSection[] = [
       { labelKey: "leaveManagement", icon: CalendarDays, status: "planned", badgeKey: "soon" },
       { labelKey: "permissions", icon: Clock3, status: "planned", badgeKey: "soon" },
       { labelKey: "compensatoryTime", icon: Timer, status: "planned", badgeKey: "soon" },
-      { labelKey: "approvalCenter", icon: ClipboardCheck, status: "roadmap", badgeKey: "roadmap" },
+      { labelKey: "approvalCenter", icon: ClipboardCheck, href: "/approvals", status: "active", badgeKey: "soon" },
+      // HR roles only: seeing or acting on other people's requests needs one of these permissions.
+      { labelKey: "hrRequests", icon: ClipboardList, href: "/request-management", status: "active", needs: ["requests.view", "requests.resolve", "requests.intervene", "requests.correct"], lockedWithout: true, badgeKey: "soon" },
     ],
   },
   {
@@ -119,7 +125,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { labelKey: "workPolicies", icon: CalendarClock, href: "/work-policies", status: "active", needs: ["work_policies.view"], badgeKey: "soon" },
       { labelKey: "holidays", icon: Palmtree, status: "planned", needs: ["work_schedules.manage"], badgeKey: "soon" },
       { labelKey: "companySettings", icon: Settings, status: "roadmap", needs: ["company_settings.manage"], badgeKey: "roadmap" },
-      { labelKey: "approvalWorkflows", icon: Workflow, status: "roadmap", needs: ["approval_workflows.manage"], badgeKey: "roadmap" },
+      { labelKey: "approvalWorkflows", icon: Workflow, href: "/approval-workflows", status: "active", needs: ["approval_routes.view", "approval_routes.manage"], lockedWithout: true, badgeKey: "soon" },
+      { labelKey: "leaveTypes", icon: Palmtree, href: "/leave-types", status: "active", needs: ["leave_types.manage"], lockedWithout: true, badgeKey: "soon" },
       { labelKey: "auditLogs", icon: ShieldCheck, status: "planned", needs: ["audit_logs.view", "audit_logs.view_operational"], badgeKey: "soon" },
       // Platform support is explicit-tenant-context only and not built yet.
       { labelKey: "platformSupport", icon: ShieldCheck, status: "roadmap", platformOnly: true, badgeKey: "roadmap" },

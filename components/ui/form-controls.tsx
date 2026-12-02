@@ -73,6 +73,7 @@ export function TextAreaField({
   onChange,
   maxLength,
   error,
+  required = false,
   disabled = false,
 }: {
   id: string;
@@ -81,6 +82,7 @@ export function TextAreaField({
   onChange: (v: string) => void;
   maxLength?: number;
   error?: string | null;
+  required?: boolean;
   disabled?: boolean;
 }) {
   return (
@@ -90,6 +92,7 @@ export function TextAreaField({
       </label>
       <textarea
         id={id}
+        required={required}
         value={value}
         maxLength={maxLength}
         disabled={disabled}

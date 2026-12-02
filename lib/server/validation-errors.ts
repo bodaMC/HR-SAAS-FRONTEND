@@ -15,6 +15,7 @@ const CODE_PATTERNS: ReadonlyArray<[RegExp, string]> = [
   [/الرقم القومي مسجل بالفعل لموظف آخر/, "national_id_duplicate"],
   [/national id must be exactly 14 digits\.?$/i, "national_id_format"],
   [/يجب أن يتكون الرقم القومي من 14 رقم/, "national_id_format"],
+  [/zero working days/i, "zero_working_days"],
   [/field is required\.?$/i, "required"],
   [/has already been taken\.?$/i, "taken"],
   [/must not be greater than/i, "max"],
