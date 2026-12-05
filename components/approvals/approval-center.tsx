@@ -15,6 +15,7 @@ import { apCall, apErrorKey, SOURCE_KEY } from "@/lib/approvals/client";
 import { rowPath, type Candidates, type InboxItem, type InboxPage } from "@/lib/approvals/types";
 import { amount, ErrBox, OkBox, Pill, useLoad } from "@/components/approvals/shared";
 import { RequestFocus } from "./request-focus";
+import { PolicyExceptions, PermissionComponents, LeaveEvidence } from "./policy-exceptions";
 
 type Mode = { kind: "approve" | "reject" | "reassign" | "intervene" | "interveneReject"; item: InboxItem };
 
@@ -47,8 +48,10 @@ export function ApprovalCenter() {
       mode.kind === "reassign"
         ? { step_id: mode.item.step.id, approver_employee_id: Number(approver), reason: text.trim() === "" ? null : text.trim() }
         : isReject
-          ? { rejection_reason: text.trim() === "" ? null : text.trim() }
-          : { comments: text.trim() === "" ? null : text.trim() };
+          /* UAT-21: every decision names its step. Without it, a second decision by the same approver on the same
+             request (one employee holding two consecutive steps) is refused by the backend and looks like a stale page. */
+          ? { step_id: mode.item.step.id, rejection_reason: text.trim() === "" ? null : text.trim() }
+          : { step_id: mode.item.step.id, comments: text.trim() === "" ? null : text.trim() };
     /* An exceptional decision names the step it decides, so the backend records exactly what was overridden.
        Phase 4.1 correction: an intervention is either an approval or a rejection, so both carry it. */
     if (mode.kind === "intervene" || mode.kind === "interveneReject") {
@@ -112,12 +115,13 @@ export function ApprovalCenter() {
                     ? `${req.leave_type ?? ""} · ${req.start_date} → ${req.end_date} · ${amount(req.deducted_leave_days, "days", t)}`
                     : `${req.date} · ${req.start_time} → ${req.end_time} · ${amount(req.duration_hours, "hours", t)}`}
                 </span>
+                <span className="text-xs text-foreground-muted">
+                  {t("approvals.common.step")} {item.step.step_order} / {item.workflow.total_steps} · {t(SOURCE_KEY(item.step.source))}
+                  {item.step.approver ? ` · ${item.step.approver.name}` : ""}
+                </span>
               </div>
               {req.reason ? <p className="mt-1 text-xs text-foreground-muted">{req.reason}</p> : null}
-              <p className="mt-1 text-xs text-foreground-muted">
-                {t("approvals.common.step")} {item.step.step_order} / {item.workflow.total_steps} · {t(SOURCE_KEY(item.step.source))}
-                {item.step.approver ? ` · ${item.step.approver.name}` : ""}
-              </p>
+              <PolicyExceptions items={req.policy_exceptions} /><PermissionComponents items={req.settlement_components}/><LeaveEvidence reference={req.evidence_reference} attached={req.has_evidence} date={req.special_event_date}/>
               {item.step.requires_resolution ? <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">{t("approvalCenter.requiresResolution")}</p> : null}
               {item.step.comments ? <p className="mt-1 text-xs text-foreground-muted">{item.step.comments}</p> : null}
               {req.rejection_reason ? <p className="mt-1 text-xs text-danger">{t("approvals.common.rejectionReason")}: {req.rejection_reason}</p> : null}

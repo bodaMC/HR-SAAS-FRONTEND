@@ -43,6 +43,11 @@ export interface Workflow {
 }
 
 export interface LeaveRow {
+  evidence_reference?:string|null;
+  /* UAT-22: the reference itself is HR-only, so an approver is told that evidence exists instead. */
+  has_evidence?:boolean|null;
+  special_event_date?:string|null;
+  policy_exceptions?: PolicyException[];
   actions?: { can_cancel: boolean; cancellation_requires_reason: boolean; balance_resolution_required: boolean };
   id: number;
   uuid: string;
@@ -62,11 +67,14 @@ export interface LeaveRow {
 }
 
 export interface PermissionRow {
+  policy_exceptions?: PolicyException[];
   actions?: { can_cancel: boolean; cancellation_requires_reason: boolean; balance_resolution_required: boolean };
   id: number;
   uuid: string;
   employee?: EmployeeRef | null;
-  type: "normal" | "deduction" | "compensatory";
+  type: "normal" | "deduction" | "compensatory" | "overtime" | "mixed";
+  duration_minutes?: number | null;
+  settlement_components?: { source: string; minutes: number; charged_minutes: string; rate: string }[] | null;
   date: string;
   start_time: string;
   end_time: string;
@@ -84,6 +92,10 @@ export interface Page<T> {
   meta?: { current_page: number; last_page: number; total: number };
 }
 
+export type PolicyException = { code: string; usage?: string; cap?: string; remaining?: string; requested?: string; previous_exceptions?: number; future_grants?: { from: string; amount: string | null }[]; projected_remaining?: string | null };
+export type BalancePreview = { balance_policy_id: number; deducted_days: number; warnings: PolicyException[]; blocked: PolicyException[] };
+export type PermissionPreview = { balance_policy_id: number; duration_minutes: number; components: {source:string; minutes:number; charged_minutes:string}[]; period_from:string; period_to:string; warnings:PolicyException[]; blocked:PolicyException[] };
+
 export interface RouteStep {
   step_order: number;
   source: string;
@@ -93,7 +105,11 @@ export interface RouteStep {
   employee: { id: number; name: string; employee_number: string | null } | null;
 }
 
+export interface ExemptLeaveType { id: number; code: string | null; name: string }
+
 export interface ApprovalRoute {
+  id?: number;
+  retired_at?: string | null;
   request_type: string;
   /** Phase 4.1 remediation: null is the company default; a department id is an override for that department. */
   department_id?: number | null;
@@ -104,10 +120,14 @@ export interface ApprovalRoute {
   reminder_after_hours: number;
   reminder_repeat_hours: number;
   updated_at: string | null;
+  /** UAT-17: null means the tenant never saved a list, so the product default applies. */
+  substitute_exempt_leave_type_ids?: number[] | null;
+  substitute_exempt_leave_types_effective?: ExemptLeaveType[];
   steps: RouteStep[];
 }
 
 export interface RouteConfig {
+  archived_routes?: ApprovalRoute[];
   can_manage: boolean;
   request_types: { type: string; live: boolean; configured: boolean }[];
   routes: ApprovalRoute[];
@@ -151,6 +171,12 @@ export interface Candidates {
 }
 
 export interface InboxRequest {
+  evidence_reference?:string|null;
+  /* UAT-22: the reference itself is HR-only, so an approver is told that evidence exists instead. */
+  has_evidence?:boolean|null;
+  special_event_date?:string|null;
+  settlement_components?: PermissionRow["settlement_components"];
+  policy_exceptions?: PolicyException[];
   type: RequestType;
   id: number;
   uuid: string;
@@ -195,6 +221,9 @@ export interface InboxPage {
 }
 
 export interface LeaveTypeRow {
+  requires_attachment?: boolean;
+  special_event_key?: string | null;
+  requires_medical_certificate?: boolean;
   accounting_category?: string | null;
   effective_accounting_category?: string;
   id: number;

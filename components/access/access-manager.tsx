@@ -56,15 +56,15 @@ function PermissionMatrix({
   return (
     <div className="space-y-4" data-testid="permission-matrix">
       {registry.groups.map((g) => (
-        <fieldset key={g.key} className="rounded-lg border border-border p-3">
-          <legend className="px-1 text-xs font-semibold tracking-wider text-foreground-muted uppercase">
+        <fieldset key={g.key} className="min-w-0 rounded-lg border border-border p-3">
+          <legend className="max-w-full px-1 text-xs font-semibold tracking-wider text-foreground-muted uppercase wrap-anywhere">
             {t(`access.groups.${g.key}`)}
           </legend>
           <ul className="grid gap-2 sm:grid-cols-2">
             {g.permissions.map((p) => {
               const locked = !p.grantable_by_you;
               return (
-                <li key={p.code} title={locked ? t("access.roles.notGrantable") : undefined}>
+                <li key={p.code} className="min-w-0" title={locked ? t("access.roles.notGrantable") : undefined}>
                   <div className="flex items-center gap-2">
                     <input
                       id={`perm-${p.code}`}
@@ -73,11 +73,11 @@ function PermissionMatrix({
                       checked={selected.includes(p.code)}
                       disabled={disabled || !onToggle || (locked && !selected.includes(p.code)) || locked}
                       onChange={(e) => onToggle?.(p.code, e.target.checked)}
-                      className="h-4 w-4 rounded border-border accent-brand-accent"
+                      className="h-4 w-4 shrink-0 rounded border-border accent-brand-accent"
                     />
                     <label htmlFor={`perm-${p.code}`} className="min-w-0 text-sm text-foreground">
                       <span data-testid={`perm-label-${p.code}`} className="block break-words">{permissionLabel(p.code, locale)}</span>
-                      <span dir="ltr" className="block font-mono text-[11px] text-foreground-muted">{p.code}</span>
+                      <bdi className="block font-mono text-[11px] text-foreground-muted wrap-anywhere">{p.code}</bdi>
                     </label>
                     {locked ? <Lock className="h-3 w-3 text-foreground-muted" aria-label={t("access.roles.notGrantable")} /> : null}
                   </div>

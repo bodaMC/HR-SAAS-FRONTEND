@@ -4,7 +4,10 @@
  * Add new modules as nested groups here first, never as inline strings
  * inside components.
  */
+import { balancePoliciesEn } from "../balance-policies";
+
 export const en = {
+  balancePolicies: balancePoliciesEn,
   brand: {
     productName: "CONURE HR",
     companyName: "MISRCONSULT",
@@ -49,6 +52,8 @@ export const en = {
       administration: "Administration",
     },
     items: {
+        balancePolicies: "Balance policies",
+        myBalances: "My balances",
       dashboard: "Dashboard",
       myProfile: "My Profile",
       employees: "Employees",
@@ -99,7 +104,9 @@ export const en = {
       title: "Assign roles", reviewTitle: "Review assignment", effective: "Effective permissions", loading: "Loading...",
       resultsZero: "{count} accounts", resultsOne: "{count} account", resultsTwo: "{count} accounts", resultsFew: "{count} accounts", resultsMany: "{count} accounts", resultsOther: "{count} accounts", page: "Page {page} of {pages}", prev: "Previous", next: "Next", unavailableSearch: "Accounts could not be loaded.", noteNoCreate: "Accounts are created elsewhere. This screen only assigns roles to existing accounts.",
     },
-    groups: { employees: "Employees", departments: "Departments", job_titles: "Job Titles", roles: "Roles & Permissions" },
+    groups: { employees: "Employees", departments: "Departments", job_titles: "Job Titles", roles: "Roles & Permissions",
+      balance_policies: "Balances and entitlement policies", requests: "Requests", approval_routes: "Approval routes", leave_types: "Leave types",
+      projects: "Projects", work_policies: "Work policies", accounts: "Accounts", organization: "Organization", protected: "Protected permissions" },
     errors: {
       delegation_exceeded: "You cannot grant or change permissions outside your own delegation boundary.",
       role_protected: "This role is protected and cannot be changed.",
@@ -604,7 +611,7 @@ export const en = {
     versionNote: "A change creates a new version from the date you choose. Earlier versions are kept as history.",
     noSchedules: "No schedules yet.",
     noPolicy: "Not configured yet.",
-    noHolidays: "No holidays yet.",
+    noHolidays: "No holidays yet.", kindLabel: "Calendar entry type", ramadan: "Ramadan window", tentative: "Tentative", confirmed: "Confirmed", confirmedHint: "Dates confirmed after official review (moon sighting)", readiness: { title: "Ramadan readiness", mode: "Policy mode", noWindows: "No Ramadan windows recorded yet.", previewImpact: "Preview impact", impactPending: "Pending permission requests in this window", impactApproved: "Approved permission requests in this window", impactShared: "Months sharing one quota", disabled: "Disabled", missing: "Not set", tentative: "Tentative", confirmed: "Confirmed" },
     cancelEntry: "Cancel entry",
     confirmCancelEntry: "Cancel this entry? A previous setting may be restored.",
     prev: "Previous",
@@ -1526,6 +1533,7 @@ export const en = {
   },
   approvals: {
     common: {
+      evidenceHeld: "Private evidence is attached and held by HR only.",
       loading: "Loading",
       empty: "Nothing to show.",
       error: "Something went wrong. Try again.",
@@ -1623,6 +1631,8 @@ export const en = {
       forbidden: "You do not have permission to do this.",
       not_found: "This item no longer exists.",
       conflict: "The request changed. Reload and try again.",
+      step_selection_required: "This request needs you to decide a specific step, and the page did not name one. Reload the page and decide the step shown.",
+      step_not_current: "That approval step has already moved on. Reload to see the current step.",
       rate_limited: "Too many attempts. Wait a moment.",
       unavailable: "The service is unavailable. Try again.",
       session: "Your session ended. Sign in again.",
@@ -1661,7 +1671,27 @@ export const en = {
       zero_working_days: "The selected dates contain no working days.",
     },
   },
+  workflowRepair: {
+    title: "Workflow repair",
+    hint: "Administrative: inspect a workflow that cannot move, and terminate it with a recorded reason. Nothing is deleted; the request is cancelled through the normal transition and the audit trail keeps the reason.",
+    inspect: "Inspect workflow",
+    refresh: "Refresh",
+    close: "Close",
+    status: "Workflow status",
+    step: "Step",
+    holder: "Held by employee",
+    employee: "Employee",
+    none: "no one",
+    reason: "Reason (5 to 1000 characters)",
+    reasonHint: "The reason is recorded in the audit trail and shown on the cancelled request.",
+    confirm: "I understand this cancels the request and ends the workflow.",
+    terminate: "Terminate workflow",
+    terminated: "The workflow was terminated and the request cancelled.",
+    alreadyFinished: "This workflow is already finished, so there is nothing to repair.",
+  },
   workflowSettings: {
+    substituteScope: "Leave types that do not need a substitute",
+    substituteScopeNote: "Casual and sick leave normally need no substitute approver; annual leave always keeps one. Tick a leave type to skip the substitute step for it. The change applies to new requests only, never to requests already in progress.",
     overrideTag: "override",
     scope: "Applies to",
     scopeDefault: "Company default",
@@ -1751,7 +1781,7 @@ export const en = {
     startDate: "Start date",
     endDate: "End date",
     permissionType: "Permission type",
-    permissionTypes: { normal: "Normal", deduction: "Deduction", compensatory: "Compensatory" },
+    permissionTypes: { normal: "Normal", deduction: "Deduction", compensatory: "Compensatory", overtime: "Overtime time balance", mixed: "Mixed sources" },
     routing: "Approval route",
     routingHint: "This is who will be asked, in order. It is created when you submit.",
     noRoute: "This request type has no configured route yet, so the standard routing applies.",
@@ -1799,6 +1829,7 @@ export const en = {
     requestUnavailable: "This request is completed, unavailable, or outside your access.",
     requestNumber: "Request #{n}",
     events: {
+      balance_updated: "An automatic balance grant or settlement was recorded",
       request_submitted: "Your request was submitted",
       approval_required: "A request needs your approval",
       approval_reminder: "Reminder: a request awaits your decision",

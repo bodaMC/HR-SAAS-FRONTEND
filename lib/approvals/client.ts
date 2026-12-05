@@ -12,6 +12,7 @@ export const apCall = (method: "GET" | "POST" | "PUT", path: string, body?: unkn
 
 /** Codes the approvals backend sends per field (lang/{en,ar}/approvals.php). */
 export const AP_ERROR_CODES = [
+  "step_selection_required", "step_not_current",
   "cancellation_reason_required", "substitute_department_ineligible",
   "request_type_unknown", "executive_leave_has_no_steps", "steps_required", "position_required", "employee_required",
   "substitute_not_allowed", "conditions_invalid", "zero_working_days", "alternative_ineligible", "route_changed", "scope_unknown",
@@ -24,6 +25,7 @@ export const AP_ERROR_CODES = [
 
 /** Dictionary key for a failed call. Field codes are carried inside `errors` by the BFF. */
 export function apErrorKey(r: OrgCallResult): string {
+  if (r.code && (AP_ERROR_CODES as readonly string[]).includes(r.code)) return `approvals.err.${r.code}`;
   for (const messages of Object.values(r.errors ?? {})) {
     for (const code of messages ?? []) {
       if ((AP_ERROR_CODES as readonly string[]).includes(code)) return `approvals.err.${code}`;

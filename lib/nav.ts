@@ -92,6 +92,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { labelKey: "myProjects", icon: FolderKanban, href: "/my-projects", status: "active", badgeKey: "soon" },
       // Phase 4.1.C: every employee can submit requests and follow their own approvals.
       { labelKey: "myRequests", icon: FileText, href: "/my-requests", status: "active", badgeKey: "soon" },
+      { labelKey: "myBalances", icon: CalendarClock, href: "/my-balances", status: "active", badgeKey: "soon" },
     ],
   },
   {
@@ -111,7 +112,10 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { labelKey: "leaveManagement", icon: CalendarDays, status: "planned", badgeKey: "soon" },
       { labelKey: "permissions", icon: Clock3, status: "planned", badgeKey: "soon" },
-      { labelKey: "compensatoryTime", icon: Timer, status: "planned", badgeKey: "soon" },
+      // Owner decision (5 Dec 2026): the conversion surface follows the tenant capability, so the entry needs the same
+      // balance permission its actions do. Reading needs balances.view; converting and reversing need balances.manage,
+      // which the screen itself enforces on the form and the reversal action.
+      { labelKey: "compensatoryTime", icon: Timer, href: "/compensatory", status: "active", needs: ["balances.view", "balances.manage"], lockedWithout: true, badgeKey: "soon" },
       { labelKey: "approvalCenter", icon: ClipboardCheck, href: "/approvals", status: "active", badgeKey: "soon" },
       // HR roles only: seeing or acting on other people's requests needs one of these permissions.
       { labelKey: "hrRequests", icon: ClipboardList, href: "/request-management", status: "active", needs: ["requests.view", "requests.resolve", "requests.intervene", "requests.correct"], lockedWithout: true, badgeKey: "soon" },
@@ -123,6 +127,7 @@ export const NAV_SECTIONS: NavSection[] = [
     items: [
       { labelKey: "rolesPermissions", icon: KeyRound, href: "/access", status: "active", needs: ["roles.view", "roles.assign", "permissions.view"], badgeKey: "soon" },
       { labelKey: "workPolicies", icon: CalendarClock, href: "/work-policies", status: "active", needs: ["work_policies.view"], badgeKey: "soon" },
+      { labelKey: "balancePolicies", icon: CalendarClock, href: "/balance-policies", status: "active", needs: ["balances.policies.view"], badgeKey: "soon" },
       { labelKey: "holidays", icon: Palmtree, status: "planned", needs: ["work_schedules.manage"], badgeKey: "soon" },
       { labelKey: "companySettings", icon: Settings, status: "roadmap", needs: ["company_settings.manage"], badgeKey: "roadmap" },
       { labelKey: "approvalWorkflows", icon: Workflow, href: "/approval-workflows", status: "active", needs: ["approval_routes.view", "approval_routes.manage"], lockedWithout: true, badgeKey: "soon" },

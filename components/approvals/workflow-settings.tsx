@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { CheckboxField, SelectField, TextField } from "@/components/ui/form-controls";
 import { apCall, apErrorKey, CONDITION_KEY, SOURCE_KEY } from "@/lib/approvals/client";
-import { CONDITIONS, STEP_SOURCES, type ApprovalRoute, type RouteConfig, type RouteStep, type RouteType } from "@/lib/approvals/types";
+import { CONDITIONS, STEP_SOURCES, type ApprovalRoute, type ExemptLeaveType, type RouteConfig, type RouteStep, type RouteType } from "@/lib/approvals/types";
 import { classificationOfMode, classifyFromSteps, MODES, modeSteps, type Classification, type RoutingMode } from "@/lib/approvals/modes";
 import { Card, ErrBox, OkBox, useLoad } from "@/components/approvals/shared";
 
@@ -45,6 +45,9 @@ function detectMode(steps: Draft[], requestType: string): RoutingMode {
 export function WorkflowSettings({ canManage }: { canManage: boolean }) {
   const { t } = useI18n();
   const [tick, setTick] = useState(0);
+  const [archived, setArchived] = useState(false);
+  const [retireReason, setRetireReason] = useState("");
+  const [retirePreview, setRetirePreview] = useState<{ route_id: number; preview_fingerprint: string; steps_preserved: number } | null>(null);
   const { data: config, failed } = useLoad<RouteConfig>("approval-routes", tick);
   const [type, setType] = useState<RouteType | null>(null);
   /* "" is the company default; a department id is an override for that department only. */
@@ -65,10 +68,18 @@ export function WorkflowSettings({ canManage }: { canManage: boolean }) {
   const [empHits, setEmpHits] = useState<Record<number, { id: number; name: string; employee_number: string | null }[]>>({});
   const [empTotal, setEmpTotal] = useState<Record<number, number>>({});
   const [execBusy, setExecBusy] = useState<number | null>(null);
+  /* UAT-17: which leave types skip the substitute step. null means "not saved yet", so the product default applies. */
+  const [exempt, setExempt] = useState<number[] | null>(null);
+  const { data: leaveTypesPage } = useLoad<{ data: ExemptLeaveType[] }>(type === "leave" ? "leave-types" : null, 0);
 
   const routeAt = (routes: ApprovalRoute[] | undefined, requestType: string | null, dept: string) =>
     routes?.find((r) => r.request_type === requestType && (r.department_id ?? null) === (dept === "" ? null : Number(dept)));
   const route = useMemo(() => routeAt(config?.routes, type, scope), [config, type, scope]);
+  /* The list that currently applies: what the tenant saved, or the product default the backend reports. */
+  const exemptDefault = useMemo(
+    () => (route?.substitute_exempt_leave_types_effective ?? []).map((row) => row.id),
+    [route],
+  );
 
   /* Selecting a type loads its saved route (or an empty draft) and clears any suggestion. It runs from the click,
    * not from an effect, so a reload after saving never overwrites what the tenant just edited. */
@@ -79,6 +90,7 @@ export function WorkflowSettings({ canManage }: { canManage: boolean }) {
     setScope(dept);
     setClassification(saved?.classification ?? null);
     setDraft(fromRoute(saved));
+    setExempt(saved?.substitute_exempt_leave_type_ids ?? null);
     setReminders(saved?.reminders_enabled ?? true);
     setAfter(String(saved?.reminder_after_hours ?? 24));
     setRepeat(String(saved?.reminder_repeat_hours ?? 24));
@@ -196,6 +208,7 @@ export function WorkflowSettings({ canManage }: { canManage: boolean }) {
       confirm: true,
       ...(routed ? { classification: effectiveClassification, department_id: scope === "" ? null : Number(scope) } : {}),
       source: generated ? "generated" : "manual",
+      ...(type === "leave" ? { substitute_exempt_leave_type_ids: exempt ?? exemptDefault } : {}),
       reminders_enabled: reminders,
       reminder_after_hours: Number(after),
       reminder_repeat_hours: Number(repeat),
@@ -228,8 +241,35 @@ export function WorkflowSettings({ canManage }: { canManage: boolean }) {
     }));
   }
 
+  const exemptChecked = exempt ?? exemptDefault;
+  const toggleExempt = (id: number, on: boolean) =>
+    setExempt((rows) => {
+      const base = rows ?? exemptDefault;
+      return on ? [...new Set([...base, id])] : base.filter((row) => row !== id);
+    });
   const blocked = localError();
   const coverage = suggest?.coverage as { employees?: number; fully_resolvable?: number } | null;
+
+  async function retire(confirm = false) {
+    if (!route?.id) return;
+    setBusy(true); setErr(null);
+    const result = await apCall("POST", `approval-routes/${route.id}/retire`, { reason: retireReason, confirm,
+      ...(confirm && retirePreview ? { preview_fingerprint: retirePreview.preview_fingerprint } : {}) });
+    setBusy(false);
+    if (!result.ok) { setErr(apErrorKey(result)); return; }
+    if (!confirm) setRetirePreview((result.data as { data: NonNullable<typeof retirePreview> }).data);
+    else { setRetirePreview(null); setType(null); setTick(n => n + 1); }
+  }
+
+  if (archived) return <div className="grid gap-3" data-testid="wf-archive">
+    <Button variant="ghost" onClick={() => setArchived(false)}>{t("balancePolicies.v7.workflowCurrent")}</Button>
+    <h2>{t("balancePolicies.v7.workflowArchive")}</h2>
+    {(config.archived_routes ?? []).map(row => <Card key={row.id} title={t(`workflowSettings.typeNames.${row.request_type}`)}>
+      <p><bdi>#{row.id} · {row.retired_at?.slice(0, 10)}</bdi></p>
+      <p>{row.department_id ? config.departments?.find(d => d.id === row.department_id)?.name : t("workflowSettings.scopeDefault")}</p>
+      <ol>{row.steps.map(step => <li key={step.step_order}>{t(SOURCE_KEY(step.source))}</li>)}</ol>
+    </Card>)}
+  </div>;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[16rem_1fr]" data-testid="workflow-settings">
@@ -256,8 +296,16 @@ export function WorkflowSettings({ canManage }: { canManage: boolean }) {
       </Card>
 
       <div className="grid gap-4">
+        <h2>{t("balancePolicies.v7.workflowCurrent")}</h2>
+        <Button variant="ghost" onClick={() => setArchived(true)}>{t("balancePolicies.v7.workflowArchive")}</Button>
         <ErrBox k={err} />
         <OkBox k={ok} testid="wf-saved" />
+        {manage && route?.id ? <section className="grid gap-2 rounded-lg border border-border p-3">
+          <p>{t("balancePolicies.v7.retirementNote")}</p>
+          <TextField id="wf-retire-reason" label={t("balancePolicies.v7.retirementReason")} value={retireReason} onChange={value => { setRetireReason(value); setRetirePreview(null); }} />
+          <Button variant="ghost" disabled={busy || retireReason.trim().length < 5} onClick={() => void retire()}>{t("balancePolicies.v7.retireRoute")}</Button>
+          {retirePreview?.route_id === route.id ? <Button disabled={busy} onClick={() => void retire(true)}>{t("balancePolicies.v7.confirmRetirement")} · {retirePreview.steps_preserved}</Button> : null}
+        </section> : null}
         {!type ? (
           <Card>
             <p className="text-sm text-foreground-muted">{t("workflowSettings.selectType")}</p>
@@ -492,6 +540,24 @@ export function WorkflowSettings({ canManage }: { canManage: boolean }) {
                   <Button type="button" variant="ghost" onClick={() => setSuggest(null)}>
                     {t("approvals.common.close")}
                   </Button>
+                </div>
+              </Card>
+            ) : null}
+
+            {type === "leave" ? (
+              <Card title={t("workflowSettings.substituteScope")}>
+                <p className="text-sm text-foreground-muted">{t("workflowSettings.substituteScopeNote")}</p>
+                <div className="mt-3 grid gap-2">
+                  {(leaveTypesPage?.data ?? []).map((row) => (
+                    <CheckboxField
+                      key={row.id}
+                      id={`wf-exempt-${row.id}`}
+                      label={row.name}
+                      checked={exemptChecked.includes(row.id)}
+                      disabled={!manage}
+                      onChange={(on) => toggleExempt(row.id, on)}
+                    />
+                  ))}
                 </div>
               </Card>
             ) : null}

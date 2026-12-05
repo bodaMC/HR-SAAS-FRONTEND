@@ -16,6 +16,7 @@ import {
   rowPath, type Candidates, type InboxItem, type InboxPage, type LeaveRow, type LeaveTypeRow, type Page, type PermissionRow,
 } from "@/lib/approvals/types";
 import { amount, ErrBox, OkBox, Pill, Timeline, useLoad } from "@/components/approvals/shared";
+import { PolicyExceptions, PermissionComponents, LeaveEvidence } from "./policy-exceptions";
 import { RequestFocus } from "./request-focus";
 
 type Scope = "all" | "unresolved" | "legacy";
@@ -145,7 +146,7 @@ export function HrRequests({ perms }: { perms: { resolve: boolean; correct: bool
 
   return (
     <div className="grid gap-4" data-testid="hr-requests">
-      <RequestFocus />
+      <RequestFocus repair />
       <ErrBox k={err} />
       <OkBox k={ok} testid="hr-ok" />
       <div className="flex flex-wrap items-center gap-2">
@@ -217,6 +218,7 @@ export function HrRequests({ perms }: { perms: { resolve: boolean; correct: bool
                     ) : null}
                   </div>
                   <div className="mt-2">
+                    <PolicyExceptions items={row.leave?.policy_exceptions ?? row.permission?.policy_exceptions} /><PermissionComponents items={row.permission?.settlement_components}/><LeaveEvidence reference={row.leave?.evidence_reference} attached={row.leave?.has_evidence} date={row.leave?.special_event_date}/>
                     <Timeline workflow={wf} testid={`hr-wf-${row.kind}-${id}`} />
                   </div>
                 </li>

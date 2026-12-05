@@ -56,7 +56,7 @@ export function NotificationBell() {
     }
     if (n.target) {
       const url = new URL(n.target, window.location.origin);
-      if (url.origin === window.location.origin && ["/my-requests", "/approvals", "/request-management"].includes(url.pathname)) {
+      if (url.origin === window.location.origin && ["/my-requests", "/my-balances", "/approvals", "/request-management"].includes(url.pathname)) {
         window.location.assign(url.href);
         return;
       }
@@ -108,8 +108,8 @@ export function NotificationBell() {
                   className={`w-full rounded-lg border border-border px-2 py-1.5 text-start text-xs ${n.is_read ? "text-foreground-muted" : "bg-surface-muted font-semibold text-foreground"}`}
                   data-testid={`notif-${n.id}`}
                 >
-                  <span className="block">{["request_submitted", "approval_required", "approval_reminder", "step_approved", "request_rejected", "request_cancelled", "request_reassigned", "resolution_required", "executive_leave_recorded"].includes(n.type) ? t(`notifications.events.${n.type}`) : n.title}</span>
-                  {n.data?.request_id ? <span className="block font-normal">{t("notifications.requestNumber", { n: n.data.request_id })}</span> : n.message ? <span className="block font-normal text-foreground-muted">{n.message}</span> : null}
+                  <span className="block">{["balance_updated", "request_submitted", "approval_required", "approval_reminder", "step_approved", "request_rejected", "request_cancelled", "request_reassigned", "resolution_required", "executive_leave_recorded"].includes(n.type) ? t(`notifications.events.${n.type}`) : n.title}</span>
+                  {n.data?.request_id ? <span className="block font-normal">{t("notifications.requestNumber", { n: n.data.request_id })}</span> : n.type === "balance_updated" ? null : n.message ? <span className="block font-normal text-foreground-muted">{n.message}</span> : null}
                   {n.created_at ? <time dateTime={n.created_at} className="block font-normal text-foreground-muted">{new Date(n.created_at).toLocaleString(locale === "ar" ? "ar-EG" : "en-GB")}</time> : null}
                 </button>
               </li>

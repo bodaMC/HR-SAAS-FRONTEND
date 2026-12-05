@@ -85,33 +85,31 @@ export function Timeline({ workflow, testid }: { workflow: Workflow | null | und
   const steps = workflow.steps ?? [];
   if (steps.length === 0) return <p className="text-sm text-foreground-muted">{t("approvals.timeline.noSteps")}</p>;
   return (
-    <ol className="grid gap-2" data-testid={testid}>
+    <ol className="divide-y divide-border overflow-hidden rounded-lg border border-border" data-testid={testid}>
       {steps.map((step) => {
         const current = workflow.status === "pending" && step.step_order === workflow.current_step_order;
         return (
           <li
             key={step.id}
-            className={`rounded-lg border p-3 text-sm ${current ? "border-brand-accent bg-surface-muted" : "border-border"}`}
+            className={`flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-1.5 text-xs ${current ? "bg-surface-muted" : ""}`}
             data-testid={testid ? `${testid}-step-${step.step_order}` : undefined}
             data-current={current ? "true" : undefined}
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-foreground">
-                {t("approvals.common.step")} {step.step_order}
-              </span>
-              <span className="text-foreground-muted">{t(SOURCE_KEY(step.role_type))}</span>
-              <Pill status={step.status} />
-            </div>
-            <div className="mt-1 text-foreground">
+            <span className="font-semibold text-foreground">
+              {t("approvals.common.step")} {step.step_order}
+            </span>
+            <span className="text-foreground-muted">{t(SOURCE_KEY(step.role_type))}</span>
+            <span className="text-foreground">
               {step.approver_employee ? employeeName(step.approver_employee) : t("approvals.timeline.waiting")}
-            </div>
+            </span>
+            <Pill status={step.status} />
             {step.actioned_by ? (
-              <div className="mt-1 text-xs text-foreground-muted">
+              <span className="text-foreground-muted">
                 {t("approvalCenter.decidedBy")}: {step.actioned_by.name}
                 {step.actioned_at ? ` · ${step.actioned_at.slice(0, 10)}` : ""}
-              </div>
+              </span>
             ) : null}
-            {step.comments ? <div className="mt-1 text-xs text-foreground-muted">{step.comments}</div> : null}
+            {step.comments ? <span className="w-full text-foreground-muted">{step.comments}</span> : null}
           </li>
         );
       })}

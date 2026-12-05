@@ -108,6 +108,7 @@ function Schedules({ canManage }: { canManage: boolean }) {
   const today = useToday();
   const { t, locale } = useI18n();
   const [tick, setTick] = useState(0);
+  const [view, setView] = useState("active");
   const { data, failed } = useLoad<Schedule>("schedules", tick);
   const [edit, setEdit] = useState<{ s: Partial<Schedule>; id: number | null } | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -138,8 +139,9 @@ function Schedules({ canManage }: { canManage: boolean }) {
     <section className="grid gap-3" data-testid="wp-schedules">
       <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">{t("workPolicies.tabs.schedules")}</h2>{canManage && <Button data-testid="wp-schedule-new" onClick={() => open({}, null)}>{t("workPolicies.add")}</Button>}</div>
       <ErrBox k={edit ? null : err} />
+      <SelectField id="wp-schedule-view" label={t("workPolicies.tabs.schedules")} value={view} onChange={setView} options={[{ value: "active", label: t("balancePolicies.v7.current") }, { value: "upcoming", label: t("balancePolicies.v7.upcoming") }, { value: "archived", label: t("balancePolicies.v7.archived") }]} />
       {data === null ? <p className="text-sm text-foreground-muted">{t("workPolicies.loading")}</p> : data.length === 0 ? <p className="text-sm text-foreground-muted">{t("workPolicies.noSchedules")}</p> : (
-        <ul className="grid gap-2">{data.map((s) => (
+        <ul className="grid gap-2">{data.filter(s => view === "archived" ? s.status === "expired" || s.status === "cancelled" : s.status === view).map((s) => (
           <li key={s.id} className="rounded-lg border border-border p-3 text-sm" data-testid="wp-schedule-row">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-medium">{locale === "ar" && s.name_ar ? s.name_ar : s.name} <span className="text-xs text-foreground-muted">{t(`workPolicies.kind.${s.kind}`)}{s.is_default ? ` · ${t("workPolicies.default")}` : ""}{` · ${t(`workPolicies.status.${s.status}`)}`}{s.locked ? ` · ${t("workPolicies.locked")}` : ""}</span></span>
@@ -198,7 +200,12 @@ function PolicyVersions({ type, caps }: { type: Tab; caps: Caps }) {
   const { t } = useI18n();
   const spec = SPECS[type];
   const [tick, setTick] = useState(0);
+  const [view, setView] = useState("current");
   const { data, failed } = useLoad<Row>(`policies/${type}`, tick);
+  const visibleRows = (data ?? []).filter(row => {
+    const expired = !!row.cancelled_at || (!!row.effective_to && String(row.effective_to).slice(0, 10) < today);
+    return view === "archived" ? expired : !expired && (view === "upcoming" ? String(row.effective_from).slice(0, 10) > today : String(row.effective_from).slice(0, 10) <= today);
+  });
   const [open, setOpen] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -238,8 +245,9 @@ function PolicyVersions({ type, caps }: { type: Tab; caps: Caps }) {
     <section className="grid gap-3" data-testid={`wp-${type}`}>
       <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">{t(`workPolicies.tabs.${type}`)}</h2>{caps.manage && <Button data-testid={`wp-${type}-new`} onClick={() => start(data?.find((r) => !r.cancelled_at))}>{t("workPolicies.newVersion")}</Button>}</div>
       <p className="text-xs text-foreground-muted">{t(`workPolicies.help.${type}`)}</p>
+      <SelectField id={`wp-${type}-view`} label={t(`workPolicies.tabs.${type}`)} value={view} onChange={setView} options={["current", "upcoming", "archived"].map(value => ({ value, label: t(`balancePolicies.v7.${value}`) }))} />
       {data === null ? <p className="text-sm text-foreground-muted">{t("workPolicies.loading")}</p> : data.length === 0 ? <p className="text-sm text-foreground-muted">{t("workPolicies.noPolicy")}</p> : (
-        <ul className="grid gap-2">{data.map((row) => (
+        <ul className="grid gap-2">{visibleRows.map((row) => (
           <li key={String(row.id)} className="rounded-lg border border-border p-3 text-sm" data-testid={`wp-${type}-row`}>
             <p className="font-medium" dir="ltr">{String(row.effective_from)} → {row.effective_to ? String(row.effective_to) : t("workPolicies.open")}</p>
             {row.cancelled_at ? <p>{t("workPolicies.status.cancelled")}</p> : caps.manage && <div className="flex flex-wrap gap-2">{(["correct", "cancel", "end"] as const).filter(op => op !== "end" || (String(row.effective_from) <= today && (!row.effective_to || String(row.effective_to) > today))).map(op => <Button key={op} variant="ghost" onClick={() => start(row, op)}>{t(`workPolicies.lifecycle.${op}`)}</Button>)}</div>}
@@ -345,22 +353,42 @@ function PaymentBasis({ canAssign }: { canAssign: boolean }) {
   );
 }
 
+/** D08: readiness of the Ramadan calendar for the current and next year (policy mode, per-year status, recorded windows). */
+function RamadanReadiness({ tick = 0 }: { tick?: number }) {
+  const { t } = useI18n();
+  const [failed, setFailed] = useState(false);
+  const [data, setData] = useState<{ policy: boolean; mode?: string; years?: Record<string, string>; windows?: { from: string; to: string; status: string }[] } | null>(null);
+  useEffect(() => { let live = true; wpCall("GET", "ramadan-readiness").then((r) => { if (!live) return; setFailed(!r.ok); if (r.ok) setData(r.data as { policy: boolean }); }).catch(() => { if (live) setFailed(true); }); return () => { live = false; }; }, [tick]);
+  if (failed) return <Alert message={t("workPolicies.err.generic")} />;
+  if (!data || !data.policy) return null;
+  const statusLabel = (v: string) => { const k = `workPolicies.readiness.${v}`; const r = t(k); return r === k ? v : r; };
+  return (
+    <section className="grid gap-2 rounded-xl border border-border bg-surface p-4" data-testid="wp-ramadan-readiness">
+      <h2 className="text-sm font-semibold">{t("workPolicies.readiness.title")}</h2>
+      <p className="text-sm">{t("workPolicies.readiness.mode")}: <span className="font-medium">{statusLabel(data.mode ?? "disabled")}</span></p>
+      <div className="flex flex-wrap gap-2">{Object.entries(data.years ?? {}).map(([year, status]) => <span key={year} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${status === "confirmed" ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300" : status === "tentative" ? "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300" : "bg-surface-muted text-foreground-muted"}`}><span dir="ltr">{year}</span> · {statusLabel(status)}</span>)}</div>
+      {(data.windows ?? []).length ? <ul className="grid gap-1 text-xs text-foreground-muted">{(data.windows ?? []).map((w) => <li key={`${w.from}-${w.to}`}><span dir="ltr">{w.from} → {w.to}</span> · {statusLabel(w.status)}</li>)}</ul> : <p className="text-xs text-foreground-muted">{t("workPolicies.readiness.noWindows")}</p>}
+    </section>
+  );
+}
+
 /* ---------------- Holidays ---------------- */
-interface Holiday { id: number; name: string; name_ar: string | null; start_date: string; end_date: string; is_active: boolean }
+interface Holiday { id: number; name: string; name_ar: string | null; start_date: string; end_date: string; is_active: boolean; kind: string; confirmation_status: string | null }
 function Holidays({ canManage }: { canManage: boolean }) {
   const today = useToday();
   const { t, locale } = useI18n();
   const [tick, setTick] = useState(0);
   const { data, failed } = useLoad<Holiday>("holidays", tick);
   const [edit, setEdit] = useState<{ id: number | null } | null>(null);
-  const [f, setF] = useState({ name: "", name_ar: "", start_date: today, end_date: "", is_active: true });
+  const [f, setF] = useState({ name: "", name_ar: "", start_date: today, end_date: "", is_active: true, kind: "holiday", confirmation_status: "tentative" });
   const [err, setErr] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const open = (h?: Holiday) => { setErr(null); setF(h ? { name: h.name, name_ar: h.name_ar ?? "", start_date: h.start_date, end_date: h.end_date, is_active: h.is_active } : { name: "", name_ar: "", start_date: today, end_date: "", is_active: true }); setEdit({ id: h?.id ?? null }); };
+  const [impact, setImpact] = useState<{ pending_permission_requests: number; approved_permission_requests: number; months_with_shared_quota: string[] } | null>(null);
+  const open = (h?: Holiday) => { setErr(null); setImpact(null); setF(h ? { name: h.name, name_ar: h.name_ar ?? "", start_date: h.start_date, end_date: h.end_date, is_active: h.is_active, kind: h.kind ?? "holiday", confirmation_status: h.confirmation_status ?? "tentative" } : { name: "", name_ar: "", start_date: today, end_date: "", is_active: true, kind: "holiday", confirmation_status: "tentative" }); setEdit({ id: h?.id ?? null }); };
   const save = async () => {
     setPending(true);
     const body = { name: f.name, name_ar: f.name_ar, start_date: f.start_date, end_date: f.end_date || f.start_date, is_active: f.is_active };
-    const r = edit?.id ? await wpCall("PUT", `holidays/${edit.id}`, body) : await wpCall("POST", "holidays", body);
+    const r = edit?.id ? await wpCall("PUT", `holidays/${edit.id}`, { ...body, confirmation_status: f.kind === "ramadan" ? f.confirmation_status : undefined }) : await wpCall("POST", "holidays", { ...body, kind: f.kind, confirmation_status: f.kind === "ramadan" ? f.confirmation_status : undefined });
     setPending(false);
     if (!r.ok) { setErr(wpErrorKey(r)); return; }
     setEdit(null); setTick((x) => x + 1);
@@ -371,10 +399,12 @@ function Holidays({ canManage }: { canManage: boolean }) {
     <section className="grid gap-3" data-testid="wp-holidays">
       <div className="flex items-center justify-between"><h2 className="text-sm font-semibold">{t("workPolicies.tabs.holidays")}</h2>{canManage && <Button data-testid="wp-holiday-new" onClick={() => open()}>{t("workPolicies.add")}</Button>}</div>
       <p className="text-xs text-foreground-muted">{t("workPolicies.help.holidays")}</p>
+      <p className="text-sm">{t("balancePolicies.v7.ramadanCalendarPath")}</p>
+      <RamadanReadiness key={tick} tick={tick} />
       {data === null ? <p className="text-sm text-foreground-muted">{t("workPolicies.loading")}</p> : data.length === 0 ? <p className="text-sm text-foreground-muted">{t("workPolicies.noHolidays")}</p> : (
         <ul className="grid gap-2">{data.map((h) => (
           <li key={h.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border p-3 text-sm" data-testid="wp-holiday-row">
-            <span>{locale === "ar" && h.name_ar ? h.name_ar : h.name} <span className="text-xs text-foreground-muted" dir="ltr">{h.start_date}{h.end_date !== h.start_date ? ` → ${h.end_date}` : ""}{h.is_active ? "" : ` · ${t("workPolicies.inactive")}`}</span></span>
+            <span>{locale === "ar" && h.name_ar ? h.name_ar : h.name} <span className="text-xs text-foreground-muted" dir="ltr">{h.start_date}{h.end_date !== h.start_date ? ` → ${h.end_date}` : ""}{h.is_active ? "" : ` · ${t("workPolicies.inactive")}`}</span>{h.kind === "ramadan" ? <span className="text-xs text-foreground-muted"> · {t("workPolicies.ramadan")} · {h.confirmation_status === "confirmed" ? t("workPolicies.confirmed") : t("workPolicies.tentative")}</span> : null}</span>
             {canManage && <span className="flex gap-1"><Button variant="ghost" className="h-9 px-3" onClick={() => open(h)}>{t("workPolicies.edit")}</Button><Button variant="ghost" className="h-9 px-3" onClick={() => toggle(h)}>{h.is_active ? t("workPolicies.deactivate") : t("workPolicies.activate")}</Button></span>}
           </li>))}</ul>)}
       <Modal open={edit !== null} title={t("workPolicies.holiday")} onClose={() => setEdit(null)} pending={pending} footer={<Footer pending={pending} onSave={save} />}>
@@ -382,6 +412,9 @@ function Holidays({ canManage }: { canManage: boolean }) {
           <TextField id="wp-h-name" label={t("workPolicies.name")} value={f.name} onChange={(v) => setF((o) => ({ ...o, name: v }))} maxLength={255} />
           <TextField id="wp-h-name-ar" label={t("workPolicies.nameAr")} value={f.name_ar} onChange={(v) => setF((o) => ({ ...o, name_ar: v }))} maxLength={255} dir="rtl" />
           <div className="grid gap-3 sm:grid-cols-2"><TextField id="wp-h-start" label={t("workPolicies.from")} type="date" value={f.start_date} onChange={(v) => setF((o) => ({ ...o, start_date: v }))} /><TextField id="wp-h-end" label={t("workPolicies.to")} type="date" value={f.end_date} onChange={(v) => setF((o) => ({ ...o, end_date: v }))} /></div>
+          {edit?.id === null ? <SelectField id="wp-h-kind" label={t("workPolicies.kindLabel")} value={f.kind} onChange={(v) => setF((o) => ({ ...o, kind: v }))} options={[{ value: "holiday", label: t("workPolicies.holiday") }, { value: "ramadan", label: t("workPolicies.ramadan") }]} /> : null}
+          {f.kind === "ramadan" ? <CheckboxField id="wp-h-confirmed" label={t("workPolicies.confirmedHint")} checked={f.confirmation_status === "confirmed"} onChange={(v) => setF((o) => ({ ...o, confirmation_status: v ? "confirmed" : "tentative" }))} /> : null}
+          {f.kind === "ramadan" && f.start_date ? <div className="grid gap-2"><Button variant="ghost" data-testid="wp-h-impact" onClick={async () => { const r = await wpCall("POST", "ramadan-impact", { id: edit?.id ?? undefined, start_date: f.start_date, end_date: f.end_date || f.start_date }); if (r.ok) setImpact((r.data as { impact: { pending_permission_requests: number; approved_permission_requests: number; months_with_shared_quota: string[] } }).impact); }}>{t("workPolicies.readiness.previewImpact")}</Button>{impact ? <div className="grid gap-1 rounded-lg border border-border p-3 text-sm" data-testid="wp-h-impact-result"><p>{t("workPolicies.readiness.impactPending")}: {impact.pending_permission_requests} · {t("workPolicies.readiness.impactApproved")}: {impact.approved_permission_requests}</p><p className="text-xs text-foreground-muted">{t("workPolicies.readiness.impactShared")}: {impact.months_with_shared_quota.length ? impact.months_with_shared_quota.join(", ") : "—"}</p></div> : null}</div> : null}
           <CheckboxField id="wp-h-active" label={t("workPolicies.active")} checked={f.is_active} onChange={(v) => setF((o) => ({ ...o, is_active: v }))} />
         </div>
       </Modal>

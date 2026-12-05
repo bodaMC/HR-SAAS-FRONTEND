@@ -1,4 +1,5 @@
 import type { Dictionary } from "./en";
+import { balancePoliciesAr } from "../balance-policies";
 
 /**
  * Arabic dictionary: professional HR-system Arabic. Only display strings
@@ -6,6 +7,7 @@ import type { Dictionary } from "./en";
  * data pass through untouched.
  */
 export const ar: Dictionary = {
+  balancePolicies: balancePoliciesAr,
   brand: {
     productName: "كونيور",
     companyName: "مصر كونسلت",
@@ -50,6 +52,8 @@ export const ar: Dictionary = {
       administration: "الإدارة",
     },
     items: {
+        balancePolicies: "سياسات الأرصدة",
+        myBalances: "أرصدتي",
       dashboard: "لوحة التحكم",
       myProfile: "ملفي الشخصي",
       employees: "الموظفون",
@@ -100,7 +104,9 @@ export const ar: Dictionary = {
       title: "إسناد الأدوار", reviewTitle: "مراجعة الإسناد", effective: "الصلاحيات الفعلية", loading: "جارٍ التحميل...",
       resultsZero: "لا حسابات", resultsOne: "حساب واحد", resultsTwo: "حسابان", resultsFew: "{count} حسابات", resultsMany: "{count} حسابًا", resultsOther: "{count} حساب", page: "صفحة {page} من {pages}", prev: "السابق", next: "التالي", unavailableSearch: "تعذّر تحميل الحسابات.", noteNoCreate: "الحسابات تُنشأ في مكان آخر. هذه الشاشة تسند الأدوار للحسابات الموجودة فقط.",
     },
-    groups: { employees: "الموظفون", departments: "الأقسام", job_titles: "المسميات الوظيفية", roles: "الأدوار والصلاحيات" },
+    groups: { employees: "الموظفون", departments: "الأقسام", job_titles: "المسميات الوظيفية", roles: "الأدوار والصلاحيات",
+      balance_policies: "الأرصدة وسياسات الاستحقاق", requests: "الطلبات", approval_routes: "مسارات الموافقة", leave_types: "أنواع الإجازات",
+      projects: "المشروعات", work_policies: "سياسات العمل", accounts: "الحسابات", organization: "الهيكل التنظيمي", protected: "الصلاحيات المحمية" },
     errors: {
       delegation_exceeded: "لا يمكنك منح أو تغيير صلاحيات خارج حدود التفويض الخاصة بك.",
       role_protected: "هذا الدور محمي ولا يمكن تغييره.",
@@ -598,7 +604,7 @@ export const ar: Dictionary = {
     versionNote: "التغيير ينشئ نسخة جديدة من التاريخ الذي تختاره. تبقى النسخ السابقة كسجل.",
     noSchedules: "لا توجد جداول بعد.",
     noPolicy: "لم يتم الإعداد بعد.",
-    noHolidays: "لا توجد عطلات بعد.",
+    noHolidays: "لا توجد عطلات بعد.", kindLabel: "نوع الإدخال", ramadan: "فترة رمضان", tentative: "مبدئي", confirmed: "مؤكد", confirmedHint: "تم تأكيد التواريخ بعد المراجعة الرسمية (رؤية الهلال)", readiness: { title: "جاهزية رمضان", mode: "وضع السياسة", noWindows: "لا توجد فترات رمضان مسجلة بعد.", previewImpact: "معاينة الأثر", impactPending: "طلبات الاستئذان المعلقة في هذه الفترة", impactApproved: "طلبات الاستئذان المعتمدة في هذه الفترة", impactShared: "الأشهر المشتركة في حصة واحدة", disabled: "معطّل", missing: "غير مضبوط", tentative: "مبدئي", confirmed: "مؤكد" },
     cancelEntry: "إلغاء الإدخال",
     confirmCancelEntry: "هل تريد إلغاء هذا الإدخال؟ قد يُستعاد الإعداد السابق.",
     prev: "السابق",
@@ -1520,6 +1526,7 @@ export const ar: Dictionary = {
   },
   approvals: {
     common: {
+      evidenceHeld: "المستند الخاص مرفق ومحفوظ لدى الموارد البشرية فقط.",
       loading: "جارٍ التحميل",
       empty: "لا يوجد ما يُعرض.",
       error: "حدث خطأ. حاول مرة أخرى.",
@@ -1617,6 +1624,8 @@ export const ar: Dictionary = {
       forbidden: "لا تملك صلاحية تنفيذ هذا الإجراء.",
       not_found: "هذا العنصر لم يعد موجودًا.",
       conflict: "تغيّر الطلب. حدّث الصفحة وحاول مرة أخرى.",
+      step_selection_required: "هذا الطلب يحتاج تحديد الخطوة المطلوب اعتمادها، والصفحة لم تحددها. حدّث الصفحة واعتمد الخطوة الظاهرة.",
+      step_not_current: "خطوة الاعتماد هذه انتقلت بالفعل. حدّث الصفحة لترى الخطوة الحالية.",
       rate_limited: "محاولات كثيرة. انتظر قليلًا.",
       unavailable: "الخدمة غير متاحة. حاول مرة أخرى.",
       session: "انتهت جلستك. سجّل الدخول مرة أخرى.",
@@ -1655,7 +1664,27 @@ export const ar: Dictionary = {
       zero_working_days: "التواريخ المحددة لا تحتوي على أيام عمل.",
     },
   },
+  workflowRepair: {
+    title: "إصلاح مسار الموافقة",
+    hint: "إجراء إداري: افحص مسارًا متوقفًا ثم أنهِه بسبب مُسجَّل. لا يُحذف شيء؛ يُلغى الطلب عبر الانتقال المعتاد ويُحفظ السبب في سجل التدقيق.",
+    inspect: "فحص المسار",
+    refresh: "تحديث",
+    close: "إغلاق",
+    status: "حالة المسار",
+    step: "الخطوة",
+    holder: "الخطوة عند الموظف",
+    employee: "الموظف",
+    none: "لا أحد",
+    reason: "السبب (من 5 إلى 1000 حرف)",
+    reasonHint: "يُسجَّل السبب في سجل التدقيق ويظهر على الطلب الملغى.",
+    confirm: "أفهم أن هذا يلغي الطلب وينهي المسار.",
+    terminate: "إنهاء المسار",
+    terminated: "تم إنهاء المسار وإلغاء الطلب.",
+    alreadyFinished: "هذا المسار منتهٍ بالفعل، ولا شيء يحتاج إلى إصلاح.",
+  },
   workflowSettings: {
+    substituteScope: "أنواع الإجازات التي لا تحتاج بديلاً",
+    substituteScopeNote: "العارضة والمرضية لا تحتاجان عادةً إلى موافق بديل، أما السنوية فتحتفظ به دائمًا. حدّد نوع الإجازة لتخطي خطوة البديل له. يسري التغيير على الطلبات الجديدة فقط، ولا يغيّر الطلبات الجارية.",
     overrideTag: "استثناء",
     scope: "ينطبق على",
     scopeDefault: "الإعداد الافتراضي للشركة",
@@ -1745,7 +1774,7 @@ export const ar: Dictionary = {
     startDate: "تاريخ البداية",
     endDate: "تاريخ النهاية",
     permissionType: "نوع الاستئذان",
-    permissionTypes: { normal: "عادي", deduction: "خصم", compensatory: "بديل" },
+    permissionTypes: { normal: "عادي", deduction: "خصم", compensatory: "بديل", overtime: "رصيد الوقت الإضافي", mixed: "مصادر مختلطة" },
     routing: "مسار الاعتماد",
     routingHint: "هذا هو ترتيب من سيُطلب منه الاعتماد، ويُنشأ عند التقديم.",
     noRoute: "لا يوجد مسار مُعد لهذا النوع بعد، لذا يُطبق المسار القياسي.",
@@ -1793,6 +1822,7 @@ export const ar: Dictionary = {
     requestUnavailable: "الطلب مكتمل أو غير متاح أو خارج نطاق صلاحياتك.",
     requestNumber: "الطلب رقم {n}",
     events: {
+      balance_updated: "تم تسجيل منحة رصيد أو تسوية تلقائية",
       request_submitted: "تم تقديم طلبك",
       approval_required: "طلب يحتاج إلى اعتمادك",
       approval_reminder: "تذكير: طلب في انتظار قرارك",

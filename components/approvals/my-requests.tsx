@@ -20,6 +20,8 @@ import {
 } from "@/lib/approvals/types";
 import { amount, ErrBox, OkBox, Pill, Timeline, useLoad } from "@/components/approvals/shared";
 import { RequestFocus } from "./request-focus";
+import { PolicyExceptions, PermissionComponents, LeaveEvidence } from "./policy-exceptions";
+import type { BalancePreview, PermissionPreview } from "@/lib/approvals/types";
 
 type Kind = "leave" | "permission";
 type Row = { kind: Kind; leave?: LeaveRow; permission?: PermissionRow };
@@ -140,6 +142,7 @@ export function MyRequests({ canManageLeaveTypes = false }: { canManageLeaveType
               </div>
               {detail?.kind === row.kind && (detail.leave?.id ?? detail.permission?.id) === id ? (
                 <div className="mt-3 border-t border-border pt-3">
+                  <PolicyExceptions items={row.leave?.policy_exceptions ?? row.permission?.policy_exceptions} /><PermissionComponents items={row.permission?.settlement_components}/><LeaveEvidence reference={row.leave?.evidence_reference} date={row.leave?.special_event_date}/>
                   <Timeline workflow={row.leave?.workflow ?? row.permission?.workflow} testid={`mr-wf-${row.kind}-${id}`} />
                 </div>
               ) : null}
@@ -190,6 +193,7 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
   const [end, setEnd] = useState("");
   const [project, setProject] = useState("");
   const [reason, setReason] = useState("");
+  const [evidenceReference, setEvidenceReference] = useState(""), [eventDate, setEventDate] = useState("");
   const [substitute, setSubstitute] = useState("");
 
   const [permType, setPermType] = useState("normal");
@@ -197,6 +201,49 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
   const [from, setFrom] = useState("10:00");
   const [to, setTo] = useState("11:00");
   const [hours, setHours] = useState("1");
+  const [components, setComponents] = useState([{source:"regular",minutes:60},{source:"deduction",minutes:30}]);
+  const permissionKey = kind === "permission" && /^\d{4}-\d{2}-\d{2}$/.test(date) && from && to && Number(hours) > 0 ? JSON.stringify({type:permType,date,start_time:from,end_time:to,duration_hours:Number(hours),...(permType === "mixed" ? {settlement_components:components} : {})}) : "";
+  const [permissionState, setPermissionState] = useState<{key:string; value:PermissionPreview|null; failed:boolean}>({key:"",value:null,failed:false});
+  const permissionData = permissionState.key === permissionKey ? permissionState.value : null;
+  const permissionPending = !!permissionKey && permissionState.key !== permissionKey;
+  const permissionFailed = !!permissionKey && permissionState.key === permissionKey && permissionState.failed;
+  const permissionUnsupported=!!permissionKey&&!permissionPending&&!permissionFailed&&!permissionData&&["overtime","mixed"].includes(permType);
+  const permissionBlocked = permissionUnsupported || (permissionData?.blocked.length ?? 0) > 0;
+  useEffect(() => {
+    if (!permissionKey) return;
+    let live = true;
+    apCall("POST","balances/permission-preview",JSON.parse(permissionKey)).then(result => {
+      if (live) setPermissionState({key:permissionKey,value:result.ok ? (result.data as {data:PermissionPreview|null}).data : null,failed:!result.ok});
+    });
+    return () => {live=false;};
+  },[permissionKey]);
+  function changeTime(field:"from"|"to", value:string) {
+    const startValue = field === "from" ? value : from, endValue = field === "to" ? value : to;
+    const minutes = (v:string) => Number(v.slice(0,2))*60+Number(v.slice(3,5));
+    if (field === "from") setFrom(value); else setTo(value);
+    if (startValue && endValue && minutes(endValue)>minutes(startValue)) setHours(String((minutes(endValue)-minutes(startValue))/60));
+  }
+  /* V6 (V5-03): the private evidence reference cannot travel in a URL, so the preview is a POST whose body carries it.
+     A reference shorter than the backend minimum, or outside its character set, is not sent: the preview then answers
+     exactly as an absent reference does (evidence required, blocking) instead of failing the whole read. */
+  const balanceEvidence = /^[\p{L}\p{N} ._\/-]{3,200}$/u.test(evidenceReference.trim()) ? evidenceReference.trim() : null;
+  const balanceKey = kind === "leave" && leaveType && start && end
+    ? JSON.stringify({ leave_type_id: Number(leaveType), start_date: start, end_date: end, special_event_date: eventDate || null, evidence_reference: balanceEvidence })
+    : "";
+  const [balanceState, setBalanceState] = useState<{ key: string; value: BalancePreview | null; failed: string | null }>({ key: "", value: null, failed: null });
+  /* Keyed on every input the preview depends on, including the evidence: changing it re-reads before submission. */
+  useEffect(() => {
+    if (!balanceKey) return;
+    let live = true;
+    apCall("POST", "balances/leave-preview", JSON.parse(balanceKey)).then((r) => {
+      if (live) setBalanceState({ key: balanceKey, value: r.ok ? ((r.data as { data: BalancePreview | null } | null)?.data ?? null) : null, failed: r.ok ? null : "approvals.err.unavailable" });
+    });
+    return () => { live = false; };
+  }, [balanceKey]);
+  const balanceResult = balanceKey !== "" && balanceState.key === balanceKey ? balanceState.value : null;
+  const balancePending = balanceKey !== "" && balanceState.key !== balanceKey;
+  const balanceFailed = balanceKey !== "" && balanceState.key === balanceKey ? balanceState.failed : null;
+  const balanceBlocked = (balanceResult?.blocked.length ?? 0) > 0;
 
   const { data: leaveTypes, failed: leaveTypesFailed } = useLoad<Page<LeaveTypeRow>>(kind === "leave" ? "leave-types" : null, 0);
   /* Both request kinds may name a project: a permission's project step resolves exactly as a leave's does. */
@@ -209,7 +256,8 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
   /* A single eligible project that must be named is chosen for the requester. */
   const [autoProject, setAutoProject] = useState("");
   const projectValue = project !== "" ? project : autoProject;
-  const previewKey = [kind, day, projectValue, substitute].join("|");
+  /* UAT-17: the leave type decides whether this request passes through the substitute step, so it belongs in the key. */
+  const previewKey = [kind, day, projectValue, substitute, leaveType].join("|");
   const [loadedPreviewKey, setLoadedPreviewKey] = useState("");
   const previewCurrent = loadedPreviewKey === previewKey;
   /* Sticky: once chosen for the requester it stays until the eligible projects change, so the preview and the submission
@@ -223,6 +271,7 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
     /* The preview must use the project the submission will use, including a single project chosen for the requester. */
     if (projectValue) query.set("project_id", projectValue);
     if (kind === "leave" && substitute) query.set("substitute_employee_id", substitute);
+    if (kind === "leave" && leaveType) query.set("leave_type_id", leaveType);
     apCall("GET", `routing-preview?${query}`).then((r) => {
       if (!live) return;
       if (r.ok) {
@@ -244,7 +293,7 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
   }, [kind, day, project, projectValue, substitute, previewKey]);
 
   async function submit() {
-    if (submitting.current || busy || prerequisitePending || candidatesFailed || previewErr || !previewCurrent || !preview || (preview.project_approval_mandatory && projectValue === "")) return;
+    if (submitting.current || busy || permissionPending || permissionFailed || permissionBlocked || balancePending || balanceFailed || balanceBlocked || prerequisitePending || candidatesFailed || previewErr || !previewCurrent || !preview || (preview.project_approval_mandatory && projectValue === "")) return;
     if (prerequisiteFailed) {
       setErr(prerequisiteFailed);
       return;
@@ -264,6 +313,7 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
           end_date: end,
           project_id: projectValue === "" ? null : Number(projectValue),
           reason: reason.trim() === "" ? null : reason.trim(),
+          evidence_reference: evidenceReference || null, special_event_date: eventDate || null,
           substitute_employee_id: substitute === "" ? null : Number(substitute),
           alternative_approvers: alternatives,
         }
@@ -274,6 +324,8 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
           start_time: from,
           end_time: to,
           duration_hours: Number(hours),
+          ...(permissionData ? {duration_minutes:permissionData.duration_minutes} : {}),
+          ...(permType === "mixed" ? {settlement_components:components} : {}),
           reason: reason.trim() === "" ? null : reason.trim(),
           alternative_approvers: alternatives,
         };
@@ -308,7 +360,7 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
           <Button type="button" variant="ghost" data-modal-cancel onClick={onClose} disabled={busy}>
             {t("approvals.common.cancel")}
           </Button>
-          <Button type="button" onClick={submit} loading={busy} disabled={noLeaveTypes || prerequisitePending || Boolean(prerequisiteFailed) || Boolean(candidatesFailed) || previewErr || !previewCurrent || !preview || Boolean(preview.project_approval_mandatory && projectValue === "")} data-testid="mr-submit">
+          <Button type="button" onClick={submit} loading={busy} disabled={permissionPending || permissionFailed || permissionBlocked || balancePending || Boolean(balanceFailed) || balanceBlocked || noLeaveTypes || prerequisitePending || Boolean(prerequisiteFailed) || Boolean(candidatesFailed) || previewErr || !previewCurrent || !preview || Boolean(preview.project_approval_mandatory && projectValue === "")} data-testid="mr-submit">
             {t("approvals.common.submit")}
           </Button>
         </div>
@@ -316,6 +368,12 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
     >
       <div className="grid gap-3">
         <ErrBox k={err ?? prerequisiteFailed ?? candidatesFailed} />
+        <ErrBox k={balanceFailed} />
+        <PolicyExceptions items={balanceResult?.warnings} />
+        <PolicyExceptions items={balanceResult?.blocked} />
+        <ErrBox k={permissionFailed ? "balancePolicies.failed" : null} />
+        <ErrBox k={permissionUnsupported?"balancePolicies.tools.sourcePolicyRequired":null}/>
+        <PolicyExceptions items={permissionData?.warnings} /><PolicyExceptions items={permissionData?.blocked} />
         {noLeaveTypes ? (
           <div className="rounded-lg border border-border bg-surface-muted p-3 text-sm" data-testid="nr-no-leave-types">
             <p className="font-semibold text-foreground">{t("myRequests.noLeaveTypes")}</p>
@@ -335,7 +393,7 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
               required
               value={leaveType}
               error={fieldErr.leave_type_id ? t(fieldErr.leave_type_id) : null}
-              onChange={setLeaveType}
+              onChange={value=>{setLeaveType(value);setEvidenceReference("");setEventDate("");}}
               options={[{ value: "", label: t("myRequests.chooseLeaveType") }, ...(leaveTypes?.data ?? []).map((lt) => ({ value: String(lt.id), label: lt.name }))]}
             />
             <div className="grid gap-3 sm:grid-cols-2">
@@ -352,14 +410,16 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
               value={permType}
               error={fieldErr.type ? t(fieldErr.type) : null}
               onChange={setPermType}
-              options={["normal", "deduction", "compensatory"].map((v) => ({ value: v, label: t(`myRequests.permissionTypes.${v}`) }))}
+              options={["normal", "deduction", "compensatory", ...(permissionState.value||["overtime","mixed"].includes(permType) ? ["overtime","mixed"] : [])].map((v) => ({ value: v, label: t(`myRequests.permissionTypes.${v}`) }))}
             />
             <TextField id="nr-date" label={t("approvals.common.date")} type="date" required value={date} onChange={(value) => { setDate(value); setProject(""); setAutoProject(""); setAlts({}); }} error={fieldErr.date ? t(fieldErr.date) : null} />
             <div className="grid gap-3 sm:grid-cols-3">
-              <TextField id="nr-from" label={t("approvals.common.startTime")} type="time" required value={from} onChange={setFrom} error={fieldErr.start_time ? t(fieldErr.start_time) : null} />
-              <TextField id="nr-to" label={t("approvals.common.endTime")} type="time" required value={to} onChange={setTo} error={fieldErr.end_time ? t(fieldErr.end_time) : null} />
+              <TextField id="nr-from" label={t("approvals.common.startTime")} type="time" required value={from} onChange={value=>changeTime("from",value)} error={fieldErr.start_time ? t(fieldErr.start_time) : null} />
+              <TextField id="nr-to" label={t("approvals.common.endTime")} type="time" required value={to} onChange={value=>changeTime("to",value)} error={fieldErr.end_time ? t(fieldErr.end_time) : null} />
               <TextField id="nr-hours" label={t("approvals.common.duration")} type="number" required value={hours} onChange={setHours} error={fieldErr.duration_hours ? t(fieldErr.duration_hours) : null} />
             </div>
+            {permType === "mixed" ? <section className="grid gap-2"><h3>{t("balancePolicies.permissions.components")}</h3>{components.map((row,index)=><div className="grid gap-2 sm:grid-cols-3" key={index}><SelectField id={`nr-component-source-${index}`} label={t("balancePolicies.permissions.source")} value={row.source} onChange={value=>setComponents(components.map((item,i)=>i===index?{...item,source:value}:item))} options={["regular","compensatory","overtime","deduction"].map(value=>({value,label:t(`balancePolicies.permissions.sources.${value}`)}))} /><TextField id={`nr-component-minutes-${index}`} type="number" label={t("balancePolicies.permissions.minutes")} value={String(row.minutes)} onChange={value=>setComponents(components.map((item,i)=>i===index?{...item,minutes:Number(value)}:item))} /><Button type="button" variant="ghost" onClick={()=>setComponents(components.filter((_,i)=>i!==index))}>{t("balancePolicies.permissions.remove")}</Button></div>)}<Button type="button" variant="ghost" disabled={components.length>=4} onClick={()=>setComponents([...components,{source:"deduction",minutes:30}])}>{t("balancePolicies.permissions.add")}</Button></section> : null}
+            {permissionData ? <section className="rounded-lg border border-border p-3" data-testid="permission-settlement-preview"><h3>{t("balancePolicies.permissions.preview")}</h3><p>{t("balancePolicies.permissions.explicit")}</p><p>{t("balancePolicies.permissions.period")}: <bdi dir="ltr">{permissionData.period_from} → {permissionData.period_to}</bdi></p>{permissionData.components.filter(row=>["regular","compensatory","overtime","deduction"].includes(row.source)).map(row=><p key={row.source}>{t(`balancePolicies.permissions.sources.${row.source}`)}: {row.minutes} · {t("balancePolicies.permissions.charged")}: {Number(row.charged_minutes)}</p>)}</section> : null}
           </>
         )}
 
@@ -383,6 +443,8 @@ function NewRequest({ kind, canManageLeaveTypes, onClose, onDone }: { kind: Kind
         ) : null}
 
         <TextAreaField id="nr-reason" label={`${t("approvals.common.reason")} (${t("approvals.common.optional")})`} value={reason} onChange={setReason} maxLength={1000} error={fieldErr.reason ? t(fieldErr.reason) : null} />
+        {kind === "leave" && (leaveTypes?.data??[]).some(row=>String(row.id)===leaveType&&(row.special_event_key||row.requires_attachment||row.requires_medical_certificate||row.effective_accounting_category==="SICK")) ? <><TextField id="nr-evidence" label={t("balancePolicies.operations.proof")} value={evidenceReference} onChange={setEvidenceReference} maxLength={200} required />
+          {(leaveTypes?.data ?? []).find(row => String(row.id) === leaveType)?.special_event_key ? <TextField id="nr-event-date" type="date" label={t("balancePolicies.operations.eventDate")} value={eventDate} onChange={setEventDate} required /> : null}</> : null}
 
         <div className="rounded-lg border border-border p-3">
           <p className="text-sm font-semibold text-foreground">{t("myRequests.routing")}</p>
