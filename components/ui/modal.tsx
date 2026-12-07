@@ -38,6 +38,7 @@ interface ModalProps {
   footer?: ReactNode;
   dirty?: boolean;
   pending?: boolean;
+  side?: boolean;
 }
 
 function ModalInner({
@@ -47,6 +48,7 @@ function ModalInner({
   footer,
   dirty: dirtyProp,
   pending: pendingProp,
+  side = false,
 }: ModalProps) {
   const { t } = useI18n();
   const ref = useRef<HTMLDivElement>(null);
@@ -159,7 +161,7 @@ function ModalInner({
         aria-label={title}
         data-testid="modal-dialog"
         inert={confirming || undefined}
-        className="relative m-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-xl border border-border bg-surface shadow-xl"
+        className={"relative w-full overflow-y-auto rounded-xl border border-border bg-surface shadow-xl " + (side ? "ms-auto h-full max-w-xl" : "m-auto max-h-[calc(100dvh-2rem)] max-w-lg")}
         onInputCapture={() => setTouched(true)}
         onChangeCapture={() => setTouched(true)}
       >

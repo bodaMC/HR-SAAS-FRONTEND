@@ -75,6 +75,7 @@ export const en = {
       companySettings: "Company Settings",
       myRequests: "My Requests",
       hrRequests: "HR Requests",
+      hrAttendance: "HR Attendance",
       approvalWorkflows: "Approval Workflows",
       leaveTypes: "Leave Types",
       auditLogs: "Audit Logs",
@@ -105,7 +106,7 @@ export const en = {
       resultsZero: "{count} accounts", resultsOne: "{count} account", resultsTwo: "{count} accounts", resultsFew: "{count} accounts", resultsMany: "{count} accounts", resultsOther: "{count} accounts", page: "Page {page} of {pages}", prev: "Previous", next: "Next", unavailableSearch: "Accounts could not be loaded.", noteNoCreate: "Accounts are created elsewhere. This screen only assigns roles to existing accounts.",
     },
     groups: { employees: "Employees", departments: "Departments", job_titles: "Job Titles", roles: "Roles & Permissions",
-      balance_policies: "Balances and entitlement policies", requests: "Requests", approval_routes: "Approval routes", leave_types: "Leave types",
+      balance_policies: "Balances and entitlement policies", requests: "Requests", approval_routes: "Approval routes", leave_types: "Leave types", attendance: "Attendance",
       projects: "Projects", work_policies: "Work policies", accounts: "Accounts", organization: "Organization", protected: "Protected permissions" },
     errors: {
       delegation_exceeded: "You cannot grant or change permissions outside your own delegation boundary.",

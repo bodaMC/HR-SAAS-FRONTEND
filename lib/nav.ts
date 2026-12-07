@@ -110,6 +110,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     labelKey: "hrManagement",
     items: [
+      { labelKey: "hrAttendance", icon: CalendarClock, href: "/attendance", status: "active", needs: ["attendance.view"], badgeKey: "soon" },
       { labelKey: "leaveManagement", icon: CalendarDays, status: "planned", badgeKey: "soon" },
       { labelKey: "permissions", icon: Clock3, status: "planned", badgeKey: "soon" },
       // Owner decision (5 Dec 2026): the conversion surface follows the tenant capability, so the entry needs the same

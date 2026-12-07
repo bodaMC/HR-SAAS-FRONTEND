@@ -154,6 +154,10 @@ export function uploadBalanceWorkbook(token: string, body: FormData): Promise<Ap
   return request("/balances/imports/xls", { method: "POST", headers: { Authorization: `Bearer ${token}`, Accept: "application/json" }, body });
 }
 
+export function uploadAttendanceWorkbook(token: string, body: FormData): Promise<ApiResult<unknown>> {
+  return request("/attendance/previews", { method: "POST", headers: { Authorization: "Bearer " + token, Accept: "application/json" }, body });
+}
+
 export function fetchEmployees(
   token: string,
   query = "",

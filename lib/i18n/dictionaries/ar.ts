@@ -75,6 +75,7 @@ export const ar: Dictionary = {
       companySettings: "إعدادات الشركة",
       myRequests: "طلباتي",
       hrRequests: "إدارة الطلبات",
+      hrAttendance: "حضور الموظفين",
       approvalWorkflows: "مسارات الموافقات",
       leaveTypes: "أنواع الإجازات",
       rolesPermissions: "الأدوار والصلاحيات",
@@ -105,7 +106,7 @@ export const ar: Dictionary = {
       resultsZero: "لا حسابات", resultsOne: "حساب واحد", resultsTwo: "حسابان", resultsFew: "{count} حسابات", resultsMany: "{count} حسابًا", resultsOther: "{count} حساب", page: "صفحة {page} من {pages}", prev: "السابق", next: "التالي", unavailableSearch: "تعذّر تحميل الحسابات.", noteNoCreate: "الحسابات تُنشأ في مكان آخر. هذه الشاشة تسند الأدوار للحسابات الموجودة فقط.",
     },
     groups: { employees: "الموظفون", departments: "الأقسام", job_titles: "المسميات الوظيفية", roles: "الأدوار والصلاحيات",
-      balance_policies: "الأرصدة وسياسات الاستحقاق", requests: "الطلبات", approval_routes: "مسارات الموافقة", leave_types: "أنواع الإجازات",
+      balance_policies: "الأرصدة وسياسات الاستحقاق", requests: "الطلبات", approval_routes: "مسارات الموافقة", leave_types: "أنواع الإجازات", attendance: "الحضور",
       projects: "المشروعات", work_policies: "سياسات العمل", accounts: "الحسابات", organization: "الهيكل التنظيمي", protected: "الصلاحيات المحمية" },
     errors: {
       delegation_exceeded: "لا يمكنك منح أو تغيير صلاحيات خارج حدود التفويض الخاصة بك.",
